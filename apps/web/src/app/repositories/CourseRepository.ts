@@ -10,10 +10,15 @@ export interface CreateCourse {
     course_name: string;
 }
 
+type DefaultLectureInput = {
+    week: string;
+    lecture_name: string;
+};
+
 export class CourseRepository {
-    async findCourse(){
+    async findCourse() {
         const course = await prisma.courses.findMany()
-        if(!course){
+        if (!course) {
             return null;
         }
         return {
@@ -46,4 +51,23 @@ export class CourseRepository {
             }
         })
     }
+
+    async createCourseWithLectures(
+        courseInput: CreateCourse,
+        lectures: DefaultLectureInput[]
+    ) {
+        return prisma.courses.create({
+            data: {
+                creator_id: courseInput.creator_id,
+                course_name: courseInput.course_name,
+
+                lectures: {
+                    createMany: {
+                        data: lectures
+                    }
+                }
+            }
+        });
+    }
+
 }

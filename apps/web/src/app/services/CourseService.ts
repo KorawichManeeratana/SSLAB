@@ -1,41 +1,62 @@
-import { Course, CourseRepository, CreateCourse } from "../repositories/CourseRepository";
-import { CreateLectureDefault, LectureRepository } from "../repositories/LectureRepository";
-export class CourseService {
-    private courseRepository: CourseRepository;
-    private lectureRepository: LectureRepository;
 
-    constructor(courseRepository: CourseRepository, lectureRepository: LectureRepository) {
-        this.courseRepository = courseRepository;
-        this.lectureRepository = lectureRepository;
-    }
+import {
+    CourseRepository,
+    type CreateCourse
+} from "../repositories/CourseRepository";
+
+const DEFAULT_LECTURE_COUNT = 16;
+
+export class CourseService {
+    constructor(
+        private readonly courseRepository: CourseRepository
+    ) {}
 
     async getCourse() {
-        const course = await this.courseRepository.findCourse()
-        if (!course) {
-            throw new Error('course not found')
-        }
-        return course
+        return this.courseRepository.findCourse();
     }
+
     async getCourseById(id: number) {
-        const course = await this.courseRepository.findById(id)
+        if (!Number.isSafeInteger(id) || id <= 0) {
+            throw new Error("Invalid course ID");
+        }
+
+        const course = await this.courseRepository.findById(id);
 
         if (!course) {
-            throw new Error('course not found')
+            throw new Error("Course not found");
         }
-        return course
+
+        return course;
     }
-    async createCourse(courseinput: CreateCourse) {
-        const course = await this.courseRepository.createCourse({
-            creator_id: courseinput.creator_id,
-            course_name: courseinput.course_name
-        })
-        for (let week = 1; week <= 16; week++) {
-            await this.lectureRepository.createDefaultLecture({
-                course_id: course.creator_id,
-                week: String(week),
-                lecture_name: `Week ${week}`
-            })
+
+    async createCourse(courseInput: CreateCourse) {
+        const courseName = courseInput.course_name.trim();
+
+        if (!courseName) {
+            throw new Error("Course name is required");
         }
-        return course
+
+        if (
+            !Number.isSafeInteger(courseInput.creator_id) ||
+            courseInput.creator_id <= 0
+        ) {
+            throw new Error("Invalid creator ID");
+        }
+
+        const lectures = Array.from(
+            { length: DEFAULT_LECTURE_COUNT },
+            (_, index) => ({
+                week: String(index + 1),
+                lecture_name: `Week ${index + 1}`
+            })
+        );
+
+        return this.courseRepository.createCourseWithLectures(
+            {
+                creator_id: courseInput.creator_id,
+                course_name: courseName
+            },
+            lectures
+        );
     }
 }

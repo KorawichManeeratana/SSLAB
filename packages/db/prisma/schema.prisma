@@ -172,6 +172,7 @@ model Exercises {
   exc_description  String?
   exc_anwser_field String?
 
+  exc_deadline DateTime?
   exc_update DateTime @updatedAt
 
   exc_type ExerciseType @default(practice)
@@ -260,6 +261,8 @@ model Files {
   file_key   String
   file_name  String
   file_size  Int
+  mime_type String
+  storage_key String
   created_at DateTime @default(now())
   status     Status   @default(available)
 
