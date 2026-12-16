@@ -2,7 +2,7 @@
 // Development sample data — safe to re-run (clears existing data first)
 // Run: npm run seed -w @sslab/db
 import 'dotenv/config'
-import { PrismaClient } from '../generated/prisma/client'
+import { PrismaClient, Prisma } from '../generated/prisma/client'
 
 const prisma = new PrismaClient()
 
@@ -554,6 +554,172 @@ const HTTP_LECTURES = [
   },
 ] as const
 
+// ---------------------------------------------------------------------------
+// Deadlines, status and type per exercise (keyed by exc_name)
+// Deadlines are relative to the moment the seed runs, so every state on the
+// Exercises page shows up: closed, due soon (< 24 h), open and locked.
+// Re-run the seed to reset them.
+// ---------------------------------------------------------------------------
+const HOUR = 60 * 60 * 1000
+
+/** n days from today at 23:59 Bangkok time (negative = in the past) */
+function deadlineInDays(n: number): Date {
+  const bkk = new Date(Date.now() + 7 * HOUR) // Bangkok wall clock expressed in UTC fields
+  return new Date(Date.UTC(bkk.getUTCFullYear(), bkk.getUTCMonth(), bkk.getUTCDate() + n, 23 - 7, 59))
+}
+
+const hoursFromNow = (h: number) => new Date(Date.now() + h * HOUR)
+
+type Schedule = {
+  deadline: Date | null
+  status?: 'available' | 'unavailable'
+  type?: 'practice' | 'exam'
+}
+
+const SCHEDULE: Record<string, Schedule> = {
+  // Week 1 — closed two weeks ago
+  'Affordable Books in Stock': { deadline: deadlineInDays(-14) },
+  'Authors from Thailand': { deadline: deadlineInDays(-14) },
+  'Top 3 Most Expensive Products': { deadline: deadlineInDays(-14) },
+  // Week 2 — closed last week
+  'Count Books per Category': { deadline: deadlineInDays(-7) },
+  'Categories with Enough Stock': { deadline: deadlineInDays(-7) },
+  // Week 3 — closed yesterday
+  'Orders with Customer Names': { deadline: deadlineInDays(-1) },
+  'Customers Without Orders': { deadline: deadlineInDays(-1) },
+  'Total Spent per Customer': { deadline: deadlineInDays(-1) },
+  // Week 4 — open
+  'Course Enrollment Summary': { deadline: deadlineInDays(2) },
+  'Best-Selling Products by Revenue': { deadline: deadlineInDays(2) },
+  'Monthly Sales Report': { deadline: deadlineInDays(5) },
+  'Customers Who Never Bought Electronics': { deadline: deadlineInDays(5) },
+  // Week 5 — open, one exam, one not published yet, one without a deadline
+  'Top Scorer per Course': { deadline: null },
+  'Employees Who Earn More Than Their Manager': { deadline: deadlineInDays(9), type: 'exam' },
+  'Salary Rank Within Department': { deadline: deadlineInDays(12), status: 'unavailable' },
+  // Week 6 (HTTP)
+  'GET /api/books with a Price Filter': { deadline: hoursFromNow(18) }, // "Due soon"
+  'GET /api/books/:id': { deadline: deadlineInDays(4) },
+  'POST /api/books': { deadline: deadlineInDays(9) },
+}
+
+const scheduleFor = (name: string): Schedule => SCHEDULE[name] ?? { deadline: null }
+
+// ---------------------------------------------------------------------------
+// Sample submissions for the test student (keyed by exc_name)
+// NOTE: `result` follows the shape ResultPanel reads
+//   { passed, failed, cases: [{ name, pass, reason?, error?, expectedRows?, actualRows?, actual? }] }
+// If gradingService stores a different shape, change sampleResult() to match.
+// ---------------------------------------------------------------------------
+type Attempt = {
+  verdict: 'ACCEPTED' | 'WRONG_ANSWER' | 'RUNTIME_ERROR'
+  score: number
+  hoursBeforeDeadline: number // when it was submitted, counted back from min(deadline, now)
+  execTime: number
+  code: string
+  result: Prisma.InputJsonObject
+}
+
+const queryCase = (pass: boolean, extra: Prisma.InputJsonObject = {}): Prisma.InputJsonObject => ({
+  passed: pass ? 1 : 0,
+  failed: pass ? 0 : 1,
+  cases: [{ name: 'Query result matches', pass, ...extra }],
+})
+
+const SUBMISSIONS: Record<string, Attempt[]> = {
+  // closed · submitted (best = attempt 2, 100)
+  'Affordable Books in Stock': [
+    {
+      verdict: 'WRONG_ANSWER',
+      score: 0,
+      hoursBeforeDeadline: 30,
+      execTime: 41,
+      code: "exports.solve = function (db) {\n  return db.prepare('SELECT id, title, price FROM book WHERE price < 500 ORDER BY price').all()\n}\n",
+      result: queryCase(false, { reason: 'Row count differs', expectedRows: 3, actualRows: 4 }),
+    },
+    {
+      verdict: 'ACCEPTED',
+      score: 100,
+      hoursBeforeDeadline: 26,
+      execTime: 38,
+      code: "exports.solve = function (db) {\n  return db.prepare('SELECT id, title, price FROM book WHERE price < 500 AND stock > 0 ORDER BY price').all()\n}\n",
+      result: queryCase(true),
+    },
+  ],
+  // closed · submitted (accepted on first try)
+  'Count Books per Category': [
+    {
+      verdict: 'ACCEPTED',
+      score: 100,
+      hoursBeforeDeadline: 48,
+      execTime: 35,
+      code: "exports.solve = function (db) {\n  return db.prepare('SELECT category, COUNT(*) AS total FROM book GROUP BY category').all()\n}\n",
+      result: queryCase(true),
+    },
+  ],
+  // closed · submitted (runtime error only)
+  'Orders with Customer Names': [
+    {
+      verdict: 'RUNTIME_ERROR',
+      score: 0,
+      hoursBeforeDeadline: 5,
+      execTime: 22,
+      code: "exports.solve = function (db) {\n  return db.prepare('SELECT o.id AS order_id, customer_name, o.amount FROM orders o ORDER BY o.id').all()\n}\n",
+      result: queryCase(false, { error: 'SqliteError: no such column: customer_name' }),
+    },
+  ],
+  // open · submitted (wrong answer)
+  'Course Enrollment Summary': [
+    {
+      verdict: 'WRONG_ANSWER',
+      score: 0,
+      hoursBeforeDeadline: 3,
+      execTime: 44,
+      code: "exports.solve = function (db) {\n  return db.prepare(`SELECT c.code, c.title, COUNT(*) AS enrolled, COUNT(e.score) AS graded\n    FROM course c JOIN enrollment e ON e.course_id = c.id\n    GROUP BY c.id ORDER BY enrolled DESC, c.code`).all()\n}\n",
+      result: queryCase(false, { reason: 'Row count differs', expectedRows: 5, actualRows: 4 }),
+    },
+  ],
+  // open · due soon · submitted twice (best = 60)
+  'GET /api/books with a Price Filter': [
+    {
+      verdict: 'WRONG_ANSWER',
+      score: 40,
+      hoursBeforeDeadline: 3,
+      execTime: 151,
+      code: "module.exports = function register(app, db) {\n  app.get('/api/books', (req, res) => {\n    const rows = db.prepare('SELECT id, title, price FROM book WHERE price < ?').all(Number(req.query.maxPrice))\n    res.json(rows)\n  })\n}\n",
+      result: {
+        passed: 2,
+        failed: 3,
+        cases: [
+          { name: 'returns in-stock books under 500, cheapest first', pass: false, reason: 'response body differs' },
+          { name: 'returns an empty array when nothing matches', pass: true },
+          { name: 'rejects a non-numeric maxPrice with 400', pass: false, reason: 'expected status 400, got 200' },
+          { name: 'works with a different maxPrice', pass: true },
+          { name: 'rejects a missing maxPrice with 400', pass: false, reason: 'expected status 400, got 200' },
+        ],
+      },
+    },
+    {
+      verdict: 'WRONG_ANSWER',
+      score: 60,
+      hoursBeforeDeadline: 1,
+      execTime: 142,
+      code: "module.exports = function register(app, db) {\n  app.get('/api/books', (req, res) => {\n    const max = Number(req.query.maxPrice)\n    if (Number.isNaN(max)) return res.status(400).json({ error: 'maxPrice must be a number' })\n    const rows = db.prepare('SELECT id, title, price FROM book WHERE price < ? AND stock > 0 ORDER BY price').all(max)\n    res.json(rows)\n  })\n}\n",
+      result: {
+        passed: 3,
+        failed: 2,
+        cases: [
+          { name: 'returns in-stock books under 500, cheapest first', pass: true },
+          { name: 'returns an empty array when nothing matches', pass: true },
+          { name: 'rejects a non-numeric maxPrice with 400', pass: true },
+          { name: 'works with a different maxPrice', pass: false, reason: 'response body differs' },
+          { name: 'rejects a missing maxPrice with 400', pass: false, reason: 'expected status 400, got 200' },
+        ],
+      },
+    },
+  ],
+}
+
 async function main() {
   // 1) Clear old data (children before parents to satisfy foreign keys)
   await prisma.user_exercise.deleteMany()
@@ -561,6 +727,7 @@ async function main() {
   await prisma.exercises.deleteMany()
   await prisma.files.deleteMany()
   await prisma.lectures.deleteMany()
+  await prisma.course_member.deleteMany()
   await prisma.enrolls.deleteMany()
   await prisma.courses.deleteMany()
   await prisma.users.deleteMany()
@@ -572,45 +739,46 @@ async function main() {
   })
 
   // 3) Users — TODO: replace with hashed passwords once auth is implemented
-  const teacher = await prisma.users.create({
-    data: {
-      first_name: 'Test',
-      last_name: 'Teacher',
-      student_code: 'T0001',
-      password: 'TODO_HASH',
-      role: 'teacher',
-      fac_id: faculty.id,
-    },
+  const userData = (first: string, last: string, code: string, role: 'admin' | 'teacher' | 'ta' | 'student') => ({
+    first_name: first,
+    last_name: last,
+    student_code: code,
+    password: 'TODO_HASH',
+    role,
+    fac_id: faculty.id,
   })
 
-  const student = await prisma.users.create({
-    data: {
-      first_name: 'Test',
-      last_name: 'Student',
-      student_code: '66000001',
-      password: 'TODO_HASH',
-      role: 'student',
-      fac_id: faculty.id,
-    },
-  })
+  const admin = await prisma.users.create({ data: userData('Test', 'Admin', 'A0001', 'admin') })
+  const teacher = await prisma.users.create({ data: userData('Test', 'Teacher', 'T0001', 'teacher') })
+  const ta = await prisma.users.create({ data: userData('Test', 'Assistant', 'TA0001', 'ta') })
+  const student = await prisma.users.create({ data: userData('Test', 'Student', '66000001', 'student') })
 
-  // 4) Course + enrollment
+  // 4) Course, staff (course_member) and enrollment
   const course = await prisma.courses.create({
     data: {
       course_name: 'Server-Side Web Development',
+      slug: '06016234',
       creator_id: teacher.id,
     },
   })
 
+  await prisma.course_member.createMany({
+    data: [
+      { course_id: course.id, user_id: teacher.id, course_role: 'Teacher', status: 'accepted' },
+      { course_id: course.id, user_id: ta.id, course_role: 'TA', status: 'accepted' },
+    ],
+  })
+
   await prisma.enrolls.createMany({
     data: [
-      { user_id: teacher.id, course_id: course.id },
+      { user_id: teacher.id, course_id: course.id }, // kept from the previous seed
       { user_id: student.id, course_id: course.id },
     ],
   })
 
-  // 5) Lectures + exercises
+  // 5) Lectures + QUERY exercises
   const exerciseIds: number[] = []
+  const exerciseByName = new Map<string, { id: number; deadline: Date | null }>()
 
   for (const lec of [...LECTURES, ...ADVANCED_LECTURES]) {
     const lecture = await prisma.lectures.create({
@@ -622,18 +790,21 @@ async function main() {
     })
 
     for (const ex of lec.exercises) {
+      const s = scheduleFor(ex.exc_name)
       const created = await prisma.exercises.create({
         data: {
           ...ex,
           exc_engine: 'QUERY',
           exc_anwser_field: STARTER_CODE,
-          exc_status: 'available',
-          exc_type: 'practice',
+          exc_status: s.status ?? 'available',
+          exc_type: s.type ?? 'practice',
+          exc_deadline: s.deadline,
           lecture_id: lecture.id,
           author_id: teacher.id,
         },
       })
       exerciseIds.push(created.id)
+      exerciseByName.set(ex.exc_name, { id: created.id, deadline: s.deadline })
     }
   }
 
@@ -651,6 +822,7 @@ async function main() {
 
     for (const ex of lec.exercises) {
       const { testcases, ...exercise } = ex
+      const s = scheduleFor(ex.exc_name)
       const created = await prisma.exercises.create({
         data: {
           ...exercise,
@@ -660,13 +832,15 @@ async function main() {
           exc_solution: '', // not used by HTTP exercises (expected results live in Testcase)
           order_matters: true,
           exc_anwser_field: HTTP_STARTER_CODE,
-          exc_status: 'available',
-          exc_type: 'practice',
+          exc_status: s.status ?? 'available',
+          exc_type: s.type ?? 'practice',
+          exc_deadline: s.deadline,
           lecture_id: lecture.id,
           author_id: teacher.id,
         },
       })
       exerciseIds.push(created.id)
+      exerciseByName.set(ex.exc_name, { id: created.id, deadline: s.deadline })
 
       await prisma.testcase.createMany({
         data: testcases.map((tc, i) => ({
@@ -679,14 +853,49 @@ async function main() {
     }
   }
 
+  // 7) Sample submissions for the test student
+  let submissionCount = 0
+
+  for (const [name, attempts] of Object.entries(SUBMISSIONS)) {
+    const target = exerciseByName.get(name)
+    if (!target) throw new Error(`SUBMISSIONS refers to an unknown exercise: ${name}`)
+
+    // never in the future and never after the deadline
+    const anchor = Math.min(target.deadline?.getTime() ?? Date.now(), Date.now())
+
+    await prisma.user_exercise.createMany({
+      data: attempts.map((a, i) => {
+        const at = new Date(anchor - a.hoursBeforeDeadline * HOUR)
+        return {
+          user_id: student.id,
+          exercise_id: target.id,
+          attempt_number: i + 1,
+          score: a.score,
+          verdict: a.verdict,
+          status: a.verdict === 'ACCEPTED' ? ('complete' as const) : ('ongoing' as const),
+          code: a.code,
+          result: a.result,
+          exec_time: a.execTime,
+          created_at: at,
+          graded_at: at,
+        }
+      }),
+    })
+    submissionCount += attempts.length
+  }
+
   console.log('Seed completed')
   console.log({
+    admin: admin.id,
     teacher: teacher.id,
+    ta: ta.id,
     student: student.id,
     course: course.id,
-    exercises: exerciseIds,
+    exercises: exerciseIds.length,
     testcases: testcaseCount,
+    submissions: submissionCount,
   })
+  console.log(`.env → DEV_USER_ID=${student.id}   (Exercises page: /courses/${course.id}/exercises)`)
 }
 
 main()

@@ -17,14 +17,14 @@ export function ThemeToggle() {
             className="flex items-center space-x-1 bg-ink/5 p-1 rounded border border-ink/5 font-mono text-xs tracking-tighter"
         >
             <span
-                className={`px-2 py-0.5 rounded transition-all ${!isLight ? "bg-accent-cyan text-black font-bold" : "text-muted"
+                className={`px-2 py-0.5 rounded transition-all ${isLight ? "bg-accent-cyan text-black font-bold" : "text-muted"
                     }`}
             >
                 DARK
             </span>
             <span className="text-muted/30">/</span>
             <span
-                className={`px-2 py-0.5 rounded transition-all ${isLight ? "bg-accent-cyan text-black font-bold" : "text-muted"
+                className={`px-2 py-0.5 rounded transition-all ${!isLight ? "bg-accent-cyan text-black font-bold" : "text-muted"
                     }`}
             >
                 LIGHT
