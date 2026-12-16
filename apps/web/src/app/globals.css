@@ -420,3 +420,231 @@ body {
   transform: translateY(-2px);
   box-shadow: var(--btn-shadow-cyan);
 }
+
+
+@layer components {
+
+  /* Closed: หมดเขตแล้ว ต่างจาก .locked ตรงที่ยังกดและ hover ได้ */
+  .cyber-card.closed::before {
+    background: var(--muted);
+    transform: scaleY(1);
+    opacity: 0.35;
+  }
+
+  /* ป้าย "Closed" ข้าง LAB id */
+  .lab-closed-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 0.2rem 0.5rem;
+    border-radius: var(--radius-xs);
+    color: var(--muted);
+    background: color-mix(in oklch, var(--muted) 10%, transparent);
+    border: 1px solid color-mix(in oklch, var(--muted) 25%, transparent);
+  }
+
+  /* ผลกลาง ๆ: ยังไม่เริ่ม / ไม่ได้ส่ง */
+  .status-neutral {
+    background: color-mix(in oklch, var(--muted) 12%, transparent);
+    color: var(--muted);
+    border: 1px solid color-mix(in oklch, var(--muted) 28%, transparent);
+  }
+
+  /* บรรทัดกำหนดส่งในแถวข้อมูลของการ์ด */
+  .deadline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--ink);
+  }
+
+  .deadline svg {
+    flex-shrink: 0;
+  }
+
+  .deadline-rel {
+    color: var(--muted);
+  }
+
+  .deadline-soon,
+  .deadline-soon .deadline-rel {
+    color: var(--accent-magenta);
+    font-weight: 700;
+  }
+
+  .deadline-closed {
+    color: var(--muted);
+  }
+}
+
+/* ============================================================
+   class ของ design system ที่หน้ารวมโจทย์ใช้ แต่ยังไม่มีใน app/globals.css
+   คัดลอกจาก 04-problems-light.html (ไม่ได้แก้ค่าใด ๆ)
+   วิธีใช้: ค้นแต่ละ selector ใน globals.css ก่อน ถ้ามีแล้วข้ามได้
+   แล้ววางส่วนที่ขาดไว้ใน @layer components { ... } ของ globals.css
+   ============================================================ */
+@layer components {
+  /* ---------- Status pills / badges ---------- */
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    padding: 0.35rem 0.75rem;
+    border-radius: 9999px;
+    border: 1px solid var(--card-border);
+    color: var(--muted);
+  }
+  .status-pill-completed {
+    color: var(--accent-cyan);
+    border-color: color-mix(in oklch, var(--accent-cyan) 40%, transparent);
+    background: color-mix(in oklch, var(--accent-cyan) 8%, transparent);
+  }
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent-cyan);
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent-cyan) 20%, transparent);
+  }
+
+  .status-badge {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    padding: 0.25rem 0.6rem;
+    border-radius: 9999px;
+  }
+  .status-pass {
+    background: color-mix(in oklch, var(--result-pass) 14%, transparent);
+    color: var(--result-pass);
+    border: 1px solid color-mix(in oklch, var(--result-pass) 30%, transparent);
+  }
+  .status-fail {
+    background: color-mix(in oklch, var(--result-fail) 14%, transparent);
+    color: var(--result-fail);
+    border: 1px solid color-mix(in oklch, var(--result-fail) 30%, transparent);
+  }
+  .status-partial {
+    background: color-mix(in oklch, var(--accent-magenta) 14%, transparent);
+    color: var(--accent-magenta);
+    border: 1px solid color-mix(in oklch, var(--accent-magenta) 30%, transparent);
+  }
+
+  .lab-id-tag {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 0.2rem 0.5rem;
+    border-radius: var(--radius-xs);
+    background: color-mix(in oklch, var(--primary) 16%, transparent);
+    color: var(--primary);
+    border: 1px solid color-mix(in oklch, var(--primary) 30%, transparent);
+  }
+
+  /* ---------- Progress ---------- */
+  .progress-track {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--card-border);
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--primary), var(--accent-cyan));
+    border-radius: 3px;
+  }
+
+  /* ---------- Card status variants (problem hub) ---------- */
+  .cyber-card.completed::before {
+    background: var(--accent-cyan);
+    transform: scaleY(1);
+  }
+  .cyber-card.in-progress::before {
+    background: var(--accent-magenta);
+    transform: scaleY(1);
+  }
+  .cyber-card.in-progress {
+    border-color: color-mix(in oklch, var(--accent-magenta) 22%, var(--card-border));
+    background: color-mix(in oklch, var(--accent-magenta) 4%, var(--surface));
+  }
+  .cyber-card.locked {
+    opacity: 0.55;
+    cursor: not-allowed;
+    border-color: var(--card-border);
+    background: var(--surface);
+  }
+  .cyber-card.locked::before {
+    background: var(--muted);
+    transform: scaleY(1);
+    opacity: 0.2;
+  }
+  .cyber-card.locked:hover {
+    transform: none;
+    box-shadow: var(--card-shadow-rest);
+    border-color: var(--card-border);
+  }
+
+  .status-pill-pending {
+    color: var(--accent-magenta);
+    background: color-mix(in oklch, var(--accent-magenta) 12%, transparent);
+    border-color: color-mix(in oklch, var(--accent-magenta) 30%, transparent);
+  }
+
+  .btn-cyber-outline {
+    border: 1px solid var(--card-border-strong);
+    color: var(--ink);
+    font-family: "JetBrains Mono", monospace;
+    font-weight: 800;
+    position: relative;
+    padding: 0.85rem 1.7rem;
+    border-radius: var(--radius-sm);
+    transition: all 0.25s ease;
+    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 0.05em;
+    background: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .btn-cyber-outline:hover {
+    border-color: var(--accent-cyan);
+    color: var(--accent-cyan);
+    background: color-mix(in oklch, var(--accent-cyan) 8%, transparent);
+  }
+
+  .progress-fill-magenta {
+    background: var(--accent-magenta);
+    height: 100%;
+    border-radius: 9999px;
+  }
+
+  /* ---------- Form inputs (login, authoring) ---------- */
+  .cyber-input {
+    background: var(--input-bg);
+    border: 1px solid var(--input-border);
+    border-radius: var(--radius-sm);
+    color: var(--ink);
+    transition: all 0.2s ease;
+  }
+  .cyber-input::placeholder {
+    color: var(--input-placeholder);
+  }
+  .cyber-input:focus {
+    border-color: var(--accent-cyan);
+    background: var(--input-focus-bg);
+    box-shadow: var(--input-focus-ring);
+    outline: none;
+  }
+}

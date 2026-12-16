@@ -69,5 +69,23 @@ export class CourseRepository {
             }
         });
     }
+    
 
 }
+
+
+export function getCourseHeader(courseId: number) {
+  return prisma.courses.findUnique({
+    where: { id: courseId },
+    select: {
+      id: true,
+      course_name: true,
+      slug: true,
+      user: { select: { first_name: true, last_name: true } },   // ผู้สร้างคอร์ส
+    },
+  })
+}
+
+
+
+
