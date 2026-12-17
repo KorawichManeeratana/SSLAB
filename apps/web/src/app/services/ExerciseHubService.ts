@@ -10,9 +10,9 @@ import type {
 } from '@/type/exercise'
 import { getCountedSubmissions, getCourseExercises } from '../repositories/exercise.repository'
 import { getCourseHeader } from '../repositories/CourseRepository'
+import { deadlineView, formatDate } from '@/lib/datetime'
 
-const TIME_ZONE = 'Asia/Bangkok'
-const DAY_MS = 24 * 60 * 60 * 1000
+
 
 /* ------------------------------------------------------------------ */
 /* Input shapes (ตรงกับ select ใน repository)                          */
@@ -206,38 +206,3 @@ function toCourseInfo(course: CourseRow): CourseInfo {
 /* ------------------------------------------------------------------ */
 /* Date formatting — ระบุ Asia/Bangkok เสมอ เพราะเซิร์ฟเวอร์อาจเป็น UTC   */
 /* ------------------------------------------------------------------ */
-
-// sv-SE ให้รูปแบบ YYYY-MM-DD HH:mm
-const dateTimeFmt = new Intl.DateTimeFormat('sv-SE', {
-  timeZone: TIME_ZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-})
-const dateFmt = new Intl.DateTimeFormat('sv-SE', {
-  timeZone: TIME_ZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-})
-const relativeFmt = new Intl.RelativeTimeFormat('en', { numeric: 'always' })
-
-const formatDate = (d: Date) => dateFmt.format(d)
-
-function deadlineView(deadline: Date, now: Date) {
-  const left = deadline.getTime() - now.getTime()
-  const view = { iso: deadline.toISOString(), label: dateTimeFmt.format(deadline) }
-  if (left < 0) return view // หมดเขตแล้ว: แสดงแค่ "Closed <label>"
-  return { ...view, relative: relativeLabel(left), dueSoon: left < DAY_MS }
-}
-
-function relativeLabel(ms: number): string {
-  const minutes = Math.floor(ms / 60_000)
-  if (minutes < 60) return relativeFmt.format(Math.max(minutes, 1), 'minute')
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return relativeFmt.format(hours, 'hour')
-  return relativeFmt.format(Math.floor(hours / 24), 'day')
-}

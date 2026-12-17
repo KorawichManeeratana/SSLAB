@@ -82,3 +82,5 @@ export type CountedRow = {
   created_at: Date
   attempts: bigint        // COUNT(*) ใน PostgreSQL คืนค่าเป็น bigint
 }
+
+
