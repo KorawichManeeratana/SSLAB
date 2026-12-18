@@ -599,7 +599,7 @@ const SCHEDULE: Record<string, Schedule> = {
   'Salary Rank Within Department': { deadline: deadlineInDays(12), status: 'unavailable' },
   // Week 6 (HTTP)
   'GET /api/books with a Price Filter': { deadline: hoursFromNow(18) }, // "Due soon"
-  'GET /api/books/:id': { deadline: deadlineInDays(4) },
+  'GET /api/books/:id': { deadline: deadlineInDays(-1) }, // closed: shows an HTTP review
   'POST /api/books': { deadline: deadlineInDays(9) },
 }
 
@@ -607,9 +607,10 @@ const scheduleFor = (name: string): Schedule => SCHEDULE[name] ?? { deadline: nu
 
 // ---------------------------------------------------------------------------
 // Sample submissions for the test student (keyed by exc_name)
-// NOTE: `result` follows the shape ResultPanel reads
-//   { passed, failed, cases: [{ name, pass, reason?, error?, expectedRows?, actualRows?, actual? }] }
-// If gradingService stores a different shape, change sampleResult() to match.
+// `result` follows the shape the grading harness really stores (checked against
+// real submissions):
+//   QUERY: { ok, passed, failed, cases: [{ name, pass, reason?, actual?, actualRows?, expectedRows? }] }
+//   HTTP:  { ok, passed, failed, logs, cases: [{ name, pass, reason?, status, body, request, expectedStatus }] }
 // ---------------------------------------------------------------------------
 type Attempt = {
   verdict: 'ACCEPTED' | 'WRONG_ANSWER' | 'RUNTIME_ERROR'
@@ -620,11 +621,45 @@ type Attempt = {
   result: Prisma.InputJsonObject
 }
 
-const queryCase = (pass: boolean, extra: Prisma.InputJsonObject = {}): Prisma.InputJsonObject => ({
+/** QUERY: one case named after the exercise */
+const queryResult = (name: string, pass: boolean, extra: Prisma.InputJsonObject = {}): Prisma.InputJsonObject => ({
+  ok: true,
   passed: pass ? 1 : 0,
   failed: pass ? 0 : 1,
-  cases: [{ name: 'Query result matches', pass, ...extra }],
+  cases: [{ name, pass, ...extra }],
 })
+
+/** HTTP: one entry per test case, as run-http.js reports it */
+const httpCase = (
+  name: string,
+  method: string,
+  path: string,
+  pass: boolean,
+  status: number,
+  expectedStatus: number,
+  body: Prisma.InputJsonValue,
+  reason?: string,
+): Prisma.InputJsonObject => ({
+  name,
+  pass,
+  status,
+  body,
+  request: { method, path },
+  expectedStatus,
+  ...(reason ? { reason } : {}),
+})
+
+const httpResult = (cases: Prisma.InputJsonObject[]): Prisma.InputJsonObject => ({
+  ok: true,
+  logs: [],
+  passed: cases.filter((c) => c.pass === true).length,
+  failed: cases.filter((c) => c.pass !== true).length,
+  cases,
+})
+
+/** Express's default page for a route that does not exist */
+const cannotGet = (path: string) =>
+  `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>Error</title>\n</head>\n<body>\n<pre>Cannot GET ${path}</pre>\n</body>\n</html>\n`
 
 const SUBMISSIONS: Record<string, Attempt[]> = {
   // closed · submitted (best = attempt 2, 100)
@@ -635,7 +670,17 @@ const SUBMISSIONS: Record<string, Attempt[]> = {
       hoursBeforeDeadline: 30,
       execTime: 41,
       code: "exports.solve = function (db) {\n  return db.prepare('SELECT id, title, price FROM book WHERE price < 500 ORDER BY price').all()\n}\n",
-      result: queryCase(false, { reason: 'Row count differs', expectedRows: 3, actualRows: 4 }),
+      result: queryResult('Affordable Books in Stock', false, {
+        actual: [
+          { id: 4, title: 'SQL 101', price: 200 },
+          { id: 1, title: 'Node Basics', price: 350 },
+          { id: 2, title: 'Express in Action', price: 450 },
+          { id: 5, title: 'JavaScript Tips', price: 480 },
+        ],
+        reason: 'Expected 3 rows but got 4',
+        actualRows: 4,
+        expectedRows: 3,
+      }),
     },
     {
       verdict: 'ACCEPTED',
@@ -643,7 +688,7 @@ const SUBMISSIONS: Record<string, Attempt[]> = {
       hoursBeforeDeadline: 26,
       execTime: 38,
       code: "exports.solve = function (db) {\n  return db.prepare('SELECT id, title, price FROM book WHERE price < 500 AND stock > 0 ORDER BY price').all()\n}\n",
-      result: queryCase(true),
+      result: queryResult('Affordable Books in Stock', true),
     },
   ],
   // closed · submitted (accepted on first try)
@@ -654,10 +699,11 @@ const SUBMISSIONS: Record<string, Attempt[]> = {
       hoursBeforeDeadline: 48,
       execTime: 35,
       code: "exports.solve = function (db) {\n  return db.prepare('SELECT category, COUNT(*) AS total FROM book GROUP BY category').all()\n}\n",
-      result: queryCase(true),
+      result: queryResult('Count Books per Category', true),
     },
   ],
   // closed · submitted (runtime error only)
+  // NOTE: the exact shape of a RUNTIME_ERROR result has not been checked against a real submission yet
   'Orders with Customer Names': [
     {
       verdict: 'RUNTIME_ERROR',
@@ -665,59 +711,150 @@ const SUBMISSIONS: Record<string, Attempt[]> = {
       hoursBeforeDeadline: 5,
       execTime: 22,
       code: "exports.solve = function (db) {\n  return db.prepare('SELECT o.id AS order_id, customer_name, o.amount FROM orders o ORDER BY o.id').all()\n}\n",
-      result: queryCase(false, { error: 'SqliteError: no such column: customer_name' }),
+      result: queryResult('Orders with Customer Names', false, { error: 'no such column: customer_name' }),
     },
   ],
-  // open · submitted (wrong answer)
+  // open · submitted (wrong answer) — copied from a real submission
   'Course Enrollment Summary': [
     {
       verdict: 'WRONG_ANSWER',
       score: 0,
       hoursBeforeDeadline: 3,
-      execTime: 44,
+      execTime: 243,
       code: "exports.solve = function (db) {\n  return db.prepare(`SELECT c.code, c.title, COUNT(*) AS enrolled, COUNT(e.score) AS graded\n    FROM course c JOIN enrollment e ON e.course_id = c.id\n    GROUP BY c.id ORDER BY enrolled DESC, c.code`).all()\n}\n",
-      result: queryCase(false, { reason: 'Row count differs', expectedRows: 5, actualRows: 4 }),
+      result: queryResult('Course Enrollment Summary', false, {
+        actual: [
+          { code: 'WEB201', title: 'Server-Side Web Development', graded: 3, enrolled: 4 },
+          { code: 'DB101', title: 'Database Systems', graded: 3, enrolled: 3 },
+          { code: 'SEC300', title: 'Web Security', graded: 3, enrolled: 3 },
+          { code: 'NET210', title: 'Computer Networks', graded: 0, enrolled: 2 },
+        ],
+        reason: 'Expected 5 rows but got 4',
+        actualRows: 4,
+        expectedRows: 5,
+      }),
     },
   ],
-  // open · due soon · submitted twice (best = 60)
+  // open · due soon · submitted twice (best = 80)
   'GET /api/books with a Price Filter': [
     {
       verdict: 'WRONG_ANSWER',
-      score: 40,
+      score: 20,
       hoursBeforeDeadline: 3,
       execTime: 151,
       code: "module.exports = function register(app, db) {\n  app.get('/api/books', (req, res) => {\n    const rows = db.prepare('SELECT id, title, price FROM book WHERE price < ?').all(Number(req.query.maxPrice))\n    res.json(rows)\n  })\n}\n",
-      result: {
-        passed: 2,
-        failed: 3,
-        cases: [
-          { name: 'returns in-stock books under 500, cheapest first', pass: false, reason: 'response body differs' },
-          { name: 'returns an empty array when nothing matches', pass: true },
-          { name: 'rejects a non-numeric maxPrice with 400', pass: false, reason: 'expected status 400, got 200' },
-          { name: 'works with a different maxPrice', pass: true },
-          { name: 'rejects a missing maxPrice with 400', pass: false, reason: 'expected status 400, got 200' },
-        ],
-      },
+      result: httpResult([
+        httpCase('returns in-stock books under 500, cheapest first', 'GET', '/api/books?maxPrice=500', false, 200, 200,
+          [
+            { id: 1, title: 'Node Basics', price: 350 },
+            { id: 2, title: 'Express in Action', price: 450 },
+            { id: 4, title: 'SQL 101', price: 200 },
+            { id: 5, title: 'JavaScript Tips', price: 480 },
+          ],
+          'Response body does not match'),
+        httpCase('returns an empty array when nothing matches', 'GET', '/api/books?maxPrice=100', true, 200, 200, []),
+        httpCase('rejects a non-numeric maxPrice with 400', 'GET', '/api/books?maxPrice=abc', false, 200, 400, [],
+          'Expected status 400 but got 200'),
+        httpCase('works with a different maxPrice', 'GET', '/api/books?maxPrice=400', false, 200, 200,
+          [
+            { id: 1, title: 'Node Basics', price: 350 },
+            { id: 4, title: 'SQL 101', price: 200 },
+          ],
+          'Response body does not match'),
+        httpCase('rejects a missing maxPrice with 400', 'GET', '/api/books', false, 200, 400, [],
+          'Expected status 400 but got 200'),
+      ]),
     },
     {
       verdict: 'WRONG_ANSWER',
-      score: 60,
+      score: 80,
       hoursBeforeDeadline: 1,
       execTime: 142,
-      code: "module.exports = function register(app, db) {\n  app.get('/api/books', (req, res) => {\n    const max = Number(req.query.maxPrice)\n    if (Number.isNaN(max)) return res.status(400).json({ error: 'maxPrice must be a number' })\n    const rows = db.prepare('SELECT id, title, price FROM book WHERE price < ? AND stock > 0 ORDER BY price').all(max)\n    res.json(rows)\n  })\n}\n",
-      result: {
-        passed: 3,
-        failed: 2,
-        cases: [
-          { name: 'returns in-stock books under 500, cheapest first', pass: true },
-          { name: 'returns an empty array when nothing matches', pass: true },
-          { name: 'rejects a non-numeric maxPrice with 400', pass: true },
-          { name: 'works with a different maxPrice', pass: false, reason: 'response body differs' },
-          { name: 'rejects a missing maxPrice with 400', pass: false, reason: 'expected status 400, got 200' },
-        ],
-      },
+      code: "module.exports = function register(app, db) {\n  app.get('/api/books', (req, res) => {\n    const max = Number(req.query.maxPrice)\n    if (Number.isNaN(max)) return res.status(400).json({ error: 'maxPrice must be a number' })\n    const rows = db.prepare('SELECT id, title, price FROM book WHERE price < ? ORDER BY price').all(max)\n    res.json(rows)\n  })\n}\n",
+      result: httpResult([
+        httpCase('returns in-stock books under 500, cheapest first', 'GET', '/api/books?maxPrice=500', false, 200, 200,
+          [
+            { id: 4, title: 'SQL 101', price: 200 },
+            { id: 1, title: 'Node Basics', price: 350 },
+            { id: 2, title: 'Express in Action', price: 450 },
+            { id: 5, title: 'JavaScript Tips', price: 480 },
+          ],
+          'Response body does not match'),
+        httpCase('returns an empty array when nothing matches', 'GET', '/api/books?maxPrice=100', true, 200, 200, []),
+        httpCase('rejects a non-numeric maxPrice with 400', 'GET', '/api/books?maxPrice=abc', true, 400, 400,
+          { error: 'maxPrice must be a number' }),
+        httpCase('works with a different maxPrice', 'GET', '/api/books?maxPrice=400', true, 200, 200, [
+          { id: 4, title: 'SQL 101', price: 200 },
+          { id: 1, title: 'Node Basics', price: 350 },
+        ]),
+        httpCase('rejects a missing maxPrice with 400', 'GET', '/api/books', true, 400, 400,
+          { error: 'maxPrice must be a number' }),
+      ]),
     },
   ],
+  // closed · submitted (HTTP) — copied from a real submission of the starter code
+  'GET /api/books/:id': [
+    {
+      verdict: 'WRONG_ANSWER',
+      score: 25,
+      hoursBeforeDeadline: 2,
+      execTime: 503,
+      code: HTTP_STARTER_CODE,
+      result: httpResult([
+        httpCase('returns an existing book', 'GET', '/api/books/4', false, 404, 200, cannotGet('/api/books/4'),
+          'Expected status 200 but got 404'),
+        httpCase('responds 404 when the book does not exist', 'GET', '/api/books/999', true, 404, 404,
+          cannotGet('/api/books/999')),
+        httpCase('responds 400 when the id is not a number', 'GET', '/api/books/abc', false, 404, 400,
+          cannotGet('/api/books/abc'), 'Expected status 400 but got 404'),
+        httpCase('returns a different existing book', 'GET', '/api/books/2', false, 404, 200, cannotGet('/api/books/2'),
+          'Expected status 200 but got 404'),
+      ]),
+    },
+  ],
+}
+
+// ---------------------------------------------------------------------------
+// Reference solutions for HTTP exercises (shown on the review page after the
+// deadline). The HTTP grader does not read exc_solution — expected results live
+// in Testcase — so these are for students only.
+// ---------------------------------------------------------------------------
+const HTTP_SOLUTIONS: Record<string, string> = {
+  'GET /api/books with a Price Filter': `module.exports = function register(app, db) {
+  app.get('/api/books', (req, res) => {
+    if (req.query.maxPrice === undefined) return res.status(400).json({ error: 'maxPrice is required' })
+    const max = Number(req.query.maxPrice)
+    if (Number.isNaN(max)) return res.status(400).json({ error: 'maxPrice must be a number' })
+    const rows = db
+      .prepare('SELECT id, title, price FROM book WHERE price < ? AND stock > 0 ORDER BY price ASC')
+      .all(max)
+    res.json(rows)
+  })
+}
+`,
+  'GET /api/books/:id': `module.exports = function register(app, db) {
+  app.get('/api/books/:id', (req, res) => {
+    if (!/^\\d+$/.test(req.params.id)) return res.status(400).json({ error: 'id must be a whole number' })
+    const book = db.prepare('SELECT id, title, price, stock FROM book WHERE id = ?').get(Number(req.params.id))
+    if (!book) return res.status(404).json({ error: 'book not found' })
+    res.json(book)
+  })
+}
+`,
+  'POST /api/books': `module.exports = function register(app, db) {
+  app.post('/api/books', (req, res) => {
+    const { title, price, stock } = req.body ?? {}
+    const isCount = (n) => Number.isInteger(n) && n >= 0
+    if (typeof title !== 'string' || title.trim() === '' || !isCount(price) || !isCount(stock)) {
+      return res.status(400).json({ error: 'title, price and stock are required' })
+    }
+    const { lastInsertRowid } = db
+      .prepare('INSERT INTO book (title, price, stock) VALUES (?, ?, ?)')
+      .run(title, price, stock)
+    res.status(201).json({ id: Number(lastInsertRowid), title, price, stock })
+  })
+}
+`,
 }
 
 async function main() {
@@ -829,7 +966,7 @@ async function main() {
           exc_engine: 'HTTP',
           exc_schema: BOOKSTORE_SCHEMA,
           exc_seed: BOOKSTORE_SEED,
-          exc_solution: '', // not used by HTTP exercises (expected results live in Testcase)
+          exc_solution: HTTP_SOLUTIONS[ex.exc_name] ?? '', // reference for students; the HTTP grader uses Testcase
           order_matters: true,
           exc_anwser_field: HTTP_STARTER_CODE,
           exc_status: s.status ?? 'available',

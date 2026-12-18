@@ -3,8 +3,24 @@ import { SSLAB } from "./sslablogo";
 import { ThemeToggle } from "./theme-toggle";
 import { LangToggle } from "./lang-toggle";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+
+const NAV = [
+    { href: "/courses", label: "/Courses" }, //มั่วไว้ก้่อน ลิ้งยังไม่ถูกไปไหนเพราะยังไม่ได้ทำหน้ารวม COurses นิ
+];
+
+const COURSE_TABS = [
+    { href: "lectures", label: "/Lectures" },
+    { href: "exercises", label: "/Exercises" },
+];
 
 export function Header() {
+    const pathname = usePathname();
+    const courseId = pathname.match(/^\/courses\/(\d+)/)?.[1];
+    const links = courseId
+        ? COURSE_TABS.map((t) => ({ href: `/courses/${courseId}/${t.href}`, label: t.label }))
+        : NAV;
     return (
         <header className="glass-nav sticky top-0 z-50">
             <nav className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between gap-6">
@@ -19,11 +35,19 @@ export function Header() {
 
                 <div className="flex items-center space-x-6">
                     <div className="hidden lg:flex items-center space-x-6">
-                        <span
-                            className={`text-sm text-muted hover:text-ink font-mono uppercase tracking-tight transition-colors`}
-                        >
-                            /Feature
-                        </span>
+                        {links.map((item) => {
+                            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                            return (
+                                <Link
+                                    key={item.href}
+                                    href={item.href}
+                                    aria-current={active ? "page" : undefined}
+                                    className={`text-sm font-mono uppercase tracking-tight transition-colors ${active ? "text-primary" : "text-muted hover:text-ink"}`}
+                                >
+                                    {item.label}
+                                </Link>
+                            );
+                        })}
                     </div>
 
                     <LangToggle />

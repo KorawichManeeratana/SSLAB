@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Header } from '@/components/header'
 import { getCurrentUserId } from '@/lib/current-user'
 import { getSubmissionForView } from '../../../repositories/submission.repository'
 import AIReviewButton from '@/components/AiReview';
@@ -30,7 +29,6 @@ export default async function SubmissionPage({ params }: { params: Promise<{ id:
 
   return (
     <div>
-      <Header />
       <main className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 p-6 mt-4">
         {/* ซ้าย: สรุป + log */}
         <div className="lg:col-span-7 space-y-6">

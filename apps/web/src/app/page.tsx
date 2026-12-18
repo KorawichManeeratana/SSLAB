@@ -1,13 +1,12 @@
 import Image from "next/image";
-import { Header } from '@/components/header'
 import { SSLAB } from "@/components/sslablogo";
+import { PublicHeader } from "@/components/public-header";
 
 
 export default function Home() {
   return (
     <div>
-      <Header />
-
+      <PublicHeader />
       <main className="flex-1">
         <section className="text-center max-w-5xl mx-auto py-32 px-6 relative">
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-accent-magenta/[0.03] blur-[120px] rounded-full -z-10"></div>
@@ -123,7 +122,7 @@ export default function Home() {
       <footer className="max-w-7xl mx-auto w-full px-6 py-12">
         <div className="border-t border-ink/5 pt-12 grid grid-cols-1 md:grid-cols-2 gap-8 text-sm font-mono text-muted">
           <div>
-            <SSLAB size="text-xl"/>
+            <SSLAB size="text-xl" />
             <p className="max-w-xs mb-4">Experimental learning platform for the next generation of server-side engineers.</p>
             <p>&copy; 2026 PROJECT_SSLAB. ALL RIGHTS RESERVED.</p>
           </div>

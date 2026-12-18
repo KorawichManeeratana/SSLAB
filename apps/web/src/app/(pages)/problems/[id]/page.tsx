@@ -1,7 +1,6 @@
 import { notFound } from 'next/navigation'
 import { getExerciseById } from '../../../repositories/exercise.repository'
 import ProblemWorkspace from '@/components/ProblemWorkspace'
-import { Header } from "@/components/header";
 import { getCurrentUserId } from '@/lib/current-user';
 import { getLatestCode } from '@/app/repositories/submission.repository';
 import { getExerciseForGrading } from '../../../repositories/exercise.repository';
@@ -47,7 +46,6 @@ export default async function ProblemPage({
     }
 
     return <div>
-        <Header />
         <main className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 lg:min-h-[calc(100vh-4rem)] mt-4">
 
             <aside className="panel lg:col-span-3">
