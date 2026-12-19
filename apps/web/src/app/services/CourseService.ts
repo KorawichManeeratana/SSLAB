@@ -1,62 +1,103 @@
-
-import {
-    CourseRepository,
-    type CreateCourse
-} from "../repositories/CourseRepository";
-
-const DEFAULT_LECTURE_COUNT = 16;
+import type { TeachingRepository } from '../repositories/TeachingRepository'
+import type { NewCourse, EditCourse } from '../schemas/teaching'
+import { actor, access, ensure } from './TeachingAccess'
 
 export class CourseService {
-    constructor(
-        private readonly courseRepository: CourseRepository
-    ) {}
-
-    async getCourse() {
-        return this.courseRepository.findCourse();
+    constructor(private readonly repository: TeachingRepository) { }
+    getCourses(userId: number, page = 1, archived = false) {
+        return this.repository.run(async (r) => {
+            const user = await actor(r, userId)
+            return r.courses.list(userId, user.role === 'admin', archived, page)
+        })
     }
-
-    async getCourseById(id: number) {
-        if (!Number.isSafeInteger(id) || id <= 0) {
-            throw new Error("Invalid course ID");
-        }
-
-        const course = await this.courseRepository.findById(id);
-
-        if (!course) {
-            throw new Error("Course not found");
-        }
-
-        return course;
+    getCourseById(userId: number, courseId: number) {
+        return this.repository.run((r) => access(r, userId, courseId, 'read'))
     }
-
-    async createCourse(courseInput: CreateCourse) {
-        const courseName = courseInput.course_name.trim();
-
-        if (!courseName) {
-            throw new Error("Course name is required");
-        }
-
-        if (
-            !Number.isSafeInteger(courseInput.creator_id) ||
-            courseInput.creator_id <= 0
-        ) {
-            throw new Error("Invalid creator ID");
-        }
-
-        const lectures = Array.from(
-            { length: DEFAULT_LECTURE_COUNT },
-            (_, index) => ({
-                week: String(index + 1),
-                lecture_name: `Week ${index + 1}`
-            })
-        );
-
-        return this.courseRepository.createCourseWithLectures(
-            {
-                creator_id: courseInput.creator_id,
-                course_name: courseName
-            },
-            lectures
-        );
+    createCourse(userId: number, input: NewCourse) {
+        const lectures =
+            input.lectures ??
+            Array.from({ length: 16 }, (_, index) => ({
+                lecture_week: String(index + 1),
+                lecture_name: 'Week ' + (index + 1),
+                published: false,
+            }))
+        ensure(
+            new Set(lectures.map((l) => l.lecture_week)).size === lectures.length,
+            409,
+            'สัปดาห์ซ้ำ',
+        )
+        return this.repository.run(async (r) => {
+            const user = await actor(r, userId)
+            ensure(
+                user.role === 'teacher' || user.role === 'admin',
+                403,
+                'ไม่มีสิทธิ์สร้างคอร์ส',
+            )
+            const duplicate = await r.courses.findDuplicate(
+                userId,
+                input.course_name,
+                input.academic_year ?? null,
+                input.semester ?? null,
+            )
+            ensure(!duplicate, 409, 'มีชื่อคอร์สนี้ในเทอมเดียวกันแล้ว')
+            const course = await r.courses.createCourse(userId, input, lectures)
+            await r.audit(userId, course.id, 'course.create', 'Courses', course.id)
+            return course
+        })
+    }
+    updateCourse(userId: number, courseId: number, input: EditCourse) {
+        return this.repository.run(async (r) => {
+            const course = await access(r, userId, courseId, 'course')
+            const duplicate = await r.courses.findDuplicate(
+                course.creator_id,
+                input.course_name,
+                course.academic_year,
+                course.semester,
+                courseId,
+            )
+            ensure(!duplicate, 409, 'มีชื่อคอร์สนี้ในเทอมเดียวกันแล้ว')
+            const result = await r.courses.update(courseId, input)
+            await r.audit(
+                userId,
+                courseId,
+                'course.update.' + input.course_status,
+                'Courses',
+                courseId,
+            )
+            return result
+        })
+    }
+    // DELETE เก็บคอร์สเปล่าเข้าประวัติ ส่วน POST archive ใช้เมื่อจบเทอม
+    deleteCourse(userId: number, courseId: number) {
+        return this.retire(userId, courseId, true)
+    }
+    archiveCourse(userId: number, courseId: number) {
+        return this.retire(userId, courseId, false)
+    }
+    private retire(userId: number, courseId: number, emptyOnly: boolean) {
+        return this.repository.run(async (r) => {
+            const course = await access(r, userId, courseId, 'course')
+            ensure(course.course_status === 'unavailable', 409, 'ปิดคอร์สก่อน')
+            if (emptyOnly)
+                ensure(
+                    !(await r.courses.hasEnrollment(courseId)),
+                    409,
+                    'มีประวัติการลงทะเบียน ให้ใช้ archive',
+                )
+            ensure(
+                !(await r.courses.hasAttempt(courseId, !emptyOnly)),
+                409,
+                emptyOnly ? 'มีประวัติการส่งงาน' : 'มีงานรอตรวจ',
+            )
+            const result = await r.courses.archive(courseId)
+            await r.audit(
+                userId,
+                courseId,
+                emptyOnly ? 'course.remove' : 'course.archive',
+                'Courses',
+                courseId,
+            )
+            return result
+        })
     }
 }

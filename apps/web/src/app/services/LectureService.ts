@@ -1,25 +1,55 @@
-import { LectureRepository, CreateLectureDefault } from "../repositories/LectureRepository";
+import type { TeachingRepository } from '../repositories/TeachingRepository'
+import type { LectureInput } from '../schemas/teaching'
+import { access, lessonAccess, ensure } from './TeachingAccess'
 
 export class LectureService {
-    private lectureRepository: LectureRepository;
-
-    constructor (lectureRepository:LectureRepository){
-        this.lectureRepository = lectureRepository
+    constructor(private readonly repository: TeachingRepository) { }
+    getLectures(userId: number, courseId: number) {
+        return this.repository.run(async (r) => {
+            await access(r, userId, courseId, 'read')
+            const rows = await r.lectures.list(courseId)
+            return rows.sort((a, b) =>
+                a.lecture_week.localeCompare(b.lecture_week, 'en', { numeric: true }),
+            )
+        })
     }
-
-    async getLecture(){
-        const lecture = await this.lectureRepository.getLecture()
-        if(!lecture){
-            throw new Error('lecture not found')
-        }
-        return lecture
+    getLectureById(userId: number, courseId: number, lectureId: number) {
+        return this.repository.run((r) =>
+            lessonAccess(r, userId, courseId, lectureId, false),
+        )
     }
-
-    async createCourse(input:CreateLectureDefault){
-        return await this.lectureRepository.createDefaultLecture({
-            course_id : input.course_id,
-            lecture_name : input.lecture_name,
-            week: input.week
+    createLecture(userId: number, courseId: number, input: LectureInput) {
+        return this.repository.run(async (r) => {
+            await access(r, userId, courseId, 'content')
+            const lecture = await r.lectures.create(courseId, input)
+            await r.audit(userId, courseId, 'lecture.create', 'Lectures', lecture.id)
+            return lecture
+        })
+    }
+    updateLecture(
+        userId: number,
+        courseId: number,
+        lectureId: number,
+        input: LectureInput,
+    ) {
+        return this.repository.run(async (r) => {
+            await lessonAccess(r, userId, courseId, lectureId, true)
+            const result = await r.lectures.update(courseId, lectureId, input)
+            await r.audit(userId, courseId, 'lecture.update', 'Lectures', lectureId)
+            return result
+        })
+    }
+    deleteLecture(userId: number, courseId: number, lectureId: number) {
+        return this.repository.run(async (r) => {
+            const lecture = await lessonAccess(r, userId, courseId, lectureId, true)
+            ensure(
+                !lecture._count.exercises && !lecture._count.files,
+                409,
+                'ยังมีโจทย์หรือไฟล์ในบทเรียน',
+            )
+            const result = await r.lectures.remove(courseId, lectureId)
+            await r.audit(userId, courseId, 'lecture.delete', 'Lectures', lectureId)
+            return result
         })
     }
 }

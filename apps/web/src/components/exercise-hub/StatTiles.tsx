@@ -23,7 +23,7 @@ export function StatTiles({ stats }: { stats: HubStats }) {
   )
 }
 
-function Tile({
+export function Tile({
   label,
   delay,
   unit,

@@ -11,3 +11,12 @@ export async function getCurrentUserId(): Promise<number> {
   if (!user) throw new Error('ไม่พบ user สำหรับทดสอบ — รัน npm run seed ก่อน')
   return user.id
 }
+export async function sessionId(_request: Request): Promise<number | null> {
+  if (
+    process.env.NODE_ENV === 'development' &&
+    process.env.SSLAB_LOCAL_USER_ID
+  ) {
+    return Number(process.env.SSLAB_LOCAL_USER_ID)
+  }
+  return null
+}

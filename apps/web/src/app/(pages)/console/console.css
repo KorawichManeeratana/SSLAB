@@ -1,0 +1,131 @@
+@import '@fontsource/ibm-plex-sans-thai/thai-400.css';
+@import '@fontsource/ibm-plex-sans-thai/thai-600.css';
+@import '@fontsource/space-grotesk/latin-700.css';
+@import '@fontsource/jetbrains-mono/latin-700.css';
+
+.course-ui {
+    min-height: 100vh;
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    font-family: 'IBM Plex Sans Thai', Arial, sans-serif;
+}
+
+.course-ui :is(.font-display, .font-mono, .btn-cyber, .btn-cyber-outline) {
+    font-family: 'Space Grotesk', 'IBM Plex Sans Thai', sans-serif;
+}
+
+.course-ui :is(.font-mono, .btn-cyber, .btn-cyber-outline) {
+    font-family: 'JetBrains Mono', 'IBM Plex Sans Thai', monospace;
+}
+
+.course-ui :is(h1, h2, h3, label) {
+    overflow-wrap: anywhere;
+}
+
+.course-ui button:enabled {
+    cursor: pointer;
+}
+
+.course-ui :disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.course-ui :focus-visible {
+    outline: 2px solid var(--accent-cyan);
+    outline-offset: 3px;
+}
+
+.course-ui .user-chip span {
+    max-width: 150px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.course-ui .cyber-card:hover {
+    transform: none;
+}
+
+.course-ui .btn-cyber-outline {
+    padding: 0.65rem 1rem;
+}
+
+.course-ui .cyber-input {
+    min-width: 0;
+}
+
+.course-ui dialog {
+    margin: auto;
+    width: min(440px, 92vw);
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--ink);
+    padding: 24px;
+    border: 1px solid var(--card-border-strong);
+}
+
+.course-ui dialog::backdrop {
+    background: #030612ad;
+    backdrop-filter: blur(5px);
+}
+
+.course-ui .risk {
+    color: light-dark(#b32343, #ff879c);
+}
+
+.course-ui .good {
+    color: light-dark(#007652, #66dbad);
+}
+
+.course-ui .accent {
+    color: light-dark(#006d82, var(--accent-cyan));
+}
+
+.course-ui .text-muted {
+    color: light-dark(#606678, #a5abba);
+}
+
+.course-ui .btn-cyber {
+    background: light-dark(#ac187c, var(--accent-magenta));
+}
+
+.course-ui .btn-cyber:hover {
+    background: light-dark(#007b91, var(--accent-cyan));
+}
+
+@media (max-width: 790px) {
+    .course-ui header nav {
+        padding: 0 14px;
+        gap: 6px;
+        height: 66px;
+    }
+
+    .course-ui header nav>div:last-child {
+        gap: 6px;
+    }
+
+    .course-ui .user-chip {
+        display: none;
+    }
+
+    .course-ui nav>div:first-child>span {
+        display: none;
+    }
+}
+
+@media (max-width: 380px) {
+    .course-ui header nav {
+        padding: 0 6px;
+    }
+
+    .course-ui header button,
+    .course-ui header button span {
+        padding-inline: 4px;
+    }
+
+    .course-ui header .text-2xl {
+        font-size: 18px;
+    }
+}

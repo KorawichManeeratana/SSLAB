@@ -1,28 +1,46 @@
-import { PrismaClient } from "../../../../../packages/db/generated/prisma/client";
-const prisma = new PrismaClient();
-
-export interface CreateLectureDefault {
-    course_id : number,
-    week: string,
-    lecture_name: string
-}
-
+import type { Prisma } from '@sslab/db'
+import type { LectureInput } from '../schemas/teaching'
+const fields = {
+    id: true,
+    course_id: true,
+    lecture_name: true,
+    lecture_week: true,
+    published: true,
+    update: true,
+    _count: { select: { files: true, exercises: true } },
+} as const
 export class LectureRepository {
-    async getLecture() {
-        const lecture = await prisma.lectures.findMany()
-        if (!lecture) {
-            return null;
-        }
-        return { data: lecture, status: 200 }
+    constructor(private readonly db: Prisma.TransactionClient) { }
+    list(course_id: number) {
+        return this.db.lectures.findMany({
+            where: { course_id },
+            select: fields,
+            orderBy: { id: 'asc' },
+        })
     }
-    async createDefaultLecture(input:CreateLectureDefault){
-        return await prisma.lectures.create({
-            data:{
-                course_id : input.course_id,
-                lecture_week : input.week,
-                lecture_name : input.lecture_name
-
-            }
+    findById(course_id: number, id: number) {
+        return this.db.lectures.findUnique({
+            where: { id, course_id },
+            select: fields,
+        })
+    }
+    create(course_id: number, input: LectureInput) {
+        return this.db.lectures.create({
+            data: { course_id, ...input },
+            select: fields,
+        })
+    }
+    update(course_id: number, id: number, input: LectureInput) {
+        return this.db.lectures.update({
+            where: { id, course_id },
+            data: input,
+            select: fields,
+        })
+    }
+    remove(course_id: number, id: number) {
+        return this.db.lectures.delete({
+            where: { id, course_id },
+            select: { id: true },
         })
     }
 }

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-export function LangToggle() {
+export function LangToggle({value: selected, onChange}: {value?: "th"|"en"; onChange?: (lang: "th"|"en")=>void} = {}) {
     const [lang, setLang] = useState("th");
 
     return (
@@ -14,8 +14,8 @@ export function LangToggle() {
                         {i > 0 && <span className="text-muted/30 mr-1">/</span>}
                         <button
                             type="button"
-                            onClick={() => setLang(value)}
-                            className={`px-2 py-0.5 rounded transition-all ${lang === value
+                            onClick={() => {setLang(value);onChange?.(value)}}
+                            className={`px-2 py-0.5 rounded transition-all ${(selected??lang) === value
                                 ? "bg-accent-cyan text-black font-bold"
                                 : "text-muted hover:text-ink"
                                 }`}
