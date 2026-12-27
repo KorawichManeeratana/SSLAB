@@ -3,16 +3,18 @@ import { getExerciseForGrading } from '@/app/repositories/exercise.repository'
 import { createSubmission } from '@/app/repositories/submission.repository'
 import { runQuerySubmission, runHttpSubmission, toHttpProblem, toRunOutput, toHttpRunOutput, toScore, toVerdict } from '@/app/services/gradingService'
 import { getCurrentUserId } from '@/lib/current-user'
+import { isPastDeadline } from '@/lib/deadline'
 
 export const runtime = 'nodejs'
 
-// TODO: เปลี่ยนเป็น userId จาก session ตอนทำ login — ห้าม merge เข้า main ทั้งแบบนี้
-const userId = await getCurrentUserId()
+
 
 export async function POST(
+
   req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const receivedAt = new Date()
   const { id } = await params
   const exerciseId = Number(id)
   if (!Number.isInteger(exerciseId)) {
@@ -30,7 +32,9 @@ export async function POST(
     return NextResponse.json({ error: 'Problems Not Found' }, { status: 404 })
   }
 
-  console.log("Ex:", exercise)
+  if (isPastDeadline(exercise.exc_deadline, receivedAt)) {
+    return NextResponse.json({ error: 'The deadline has passed. Submissions are closed.' }, { status: 403 })
+  }
 
   const startedAt = Date.now()
 
@@ -54,7 +58,8 @@ export async function POST(
       { status: 503 },
     )
   }
-
+  // TODO: เปลี่ยนเป็น userId จาก session ตอนทำ login — ห้าม merge เข้า main ทั้งแบบนี้
+  const userId = await getCurrentUserId()
   const saved = await createSubmission({
     userId: userId,
     exerciseId,
@@ -63,6 +68,7 @@ export async function POST(
     score,
     result,
     execTimeMs,
+    submittedAt: receivedAt,
   })
 
   return NextResponse.json({

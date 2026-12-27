@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getExerciseForGrading } from '../../../../repositories/exercise.repository'
 import { runQuerySubmission, runHttpSubmission, toHttpProblem, toRunOutput, toHttpRunOutput } from '@/app/services/gradingService'
+import { isPastDeadline } from '@/lib/deadline'
 
 export const runtime = 'nodejs'
 
@@ -29,6 +30,10 @@ export async function POST(
     const exercise = await getExerciseForGrading(exerciseId)
     if (!exercise) {
         return NextResponse.json({ error: 'ไม่พบโจทย์' }, { status: 404 })
+    }
+
+    if (isPastDeadline(exercise.exc_deadline, new Date(startedAt))) {
+        return NextResponse.json({ error: 'The deadline has passed. Submissions are closed.' }, { status: 403 })
     }
 
     if (exercise.exc_engine === 'HTTP') {

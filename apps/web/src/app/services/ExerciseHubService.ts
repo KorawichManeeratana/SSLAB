@@ -104,7 +104,7 @@ function toCard(ex: ExerciseRow, sub: SubmissionRow | undefined, index: number, 
     type: ex.exc_type,
     engine: ex.exc_engine,
     difficulty: ex.exc_difficulty,
-    testCaseCount: ex._count.testcases,
+    testCaseCount: ex.exc_engine === 'QUERY' ? 1 : ex._count.testcases,
     state,
     deadline: locked || !ex.exc_deadline ? null : deadlineView(ex.exc_deadline, now),
     result:

@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { getExerciseById } from '../../../repositories/exercise.repository'
 import ProblemWorkspace from '@/components/ProblemWorkspace'
 import { getCurrentUserId } from '@/lib/current-user';
@@ -8,6 +8,7 @@ import { computeExpectedOutput } from '../../../services/expectedOutput.services
 import { buildDbExplorer } from '../../../services/dbExplorerServices'
 import { ExampleCase } from '@/components/ExampleCase'
 import type { DbExplorerData } from '@/type/db-explorer'
+import { isPastDeadline } from '@/lib/deadline'
 
 
 
@@ -23,6 +24,7 @@ export default async function ProblemPage({
 
     const exercise = await getExerciseById(exerciseId)
     if (!exercise) notFound()
+    if (isPastDeadline(exercise.exc_deadline)) redirect(`/problems/${exercise.id}/review`)
 
     const userId = await getCurrentUserId()
     const latestCode = await getLatestCode(userId, exercise.id)

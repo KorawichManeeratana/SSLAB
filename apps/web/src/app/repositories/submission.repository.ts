@@ -10,6 +10,7 @@ export async function createSubmission(input: {
   score: number
   result: object
   execTimeMs: number
+  submittedAt: Date
 }) {
   
   // นับครั้งที่เคยส่งแล้ว +1 (ถ้ากดส่งพร้อมกัน 2 ครั้งอาจได้เลขซ้ำ แต่รับได้สำหรับตอนนี้)
@@ -29,6 +30,7 @@ export async function createSubmission(input: {
       score: input.score,
       result: input.result,
       exec_time: input.execTimeMs,
+      created_at: input.submittedAt,
       graded_at: new Date(),
       attempt_number: previous + 1,
     },
