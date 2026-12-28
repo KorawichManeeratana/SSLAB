@@ -1,6 +1,6 @@
 import type { TeachingRepository } from '../repositories/TeachingRepository'
-import type { LectureInput } from '../schemas/teaching'
-import { access, lessonAccess, ensure } from './TeachingAccess'
+import type { LectureInput } from '../schemas/lecture.schema'
+import { access, lessonAccess, ensure } from './CourseAccessService'
 
 export class LectureService {
     constructor(private readonly repository: TeachingRepository) { }

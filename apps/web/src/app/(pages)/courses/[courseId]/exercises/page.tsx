@@ -1,3 +1,4 @@
+import { sessionId } from '@/lib/current-user'
 import {
   FilterBar,
   HubHeader,
@@ -21,9 +22,9 @@ export default async function ExercisesPage({ params, searchParams }: PageProps)
 
   // TODO(data): เปลี่ยนเป็น repository + service เมื่อพร้อม (ข้อมูลรูปแบบเดียวกัน)
   const id = Number(courseId)
-  const userId = 1  // เอาเป็นข้อมูลตัวอย่างไว้ก่อน เดวทำ Auth แล้วมาแก้ตรงนี้
+  const userId = await sessionId()
   if (!Number.isInteger(id) || id <= 0) notFound()
-  if (!Number.isInteger(userId)) throw new Error('DEV_USER_ID is not set in .env')
+  if (!userId) notFound()
 
 
   const hub = await getExerciseHub(id, userId)

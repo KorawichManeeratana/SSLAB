@@ -2,10 +2,10 @@
 import "server-only";
 
 import { FileRepository } from
-    "../repositories/FileRepository";
+    "../app/repositories/FileRepository";
 
 import { FileService } from
-    "../services/FileService";
+    "../app/services/FileService";
 
 import { getStorage } from
     "./storage/storage.factory";

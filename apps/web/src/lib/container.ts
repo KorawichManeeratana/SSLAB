@@ -22,3 +22,7 @@ export const courseService =
 
 export const lectureService =
     new LectureService(teachingRepository)
+import {RosterService} from '@/app/services/RosterService'
+import {AuthorService} from '@/app/services/AuthorService'
+export const roster=new RosterService(teachingRepository)
+export const author=new AuthorService(teachingRepository)

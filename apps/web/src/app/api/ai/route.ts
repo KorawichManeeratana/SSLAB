@@ -1,3 +1,4 @@
+import { sessionId } from '@/lib/current-user'
 import {
   AIReviewService
 } from '@/app/services/AiReviewService';
@@ -6,7 +7,8 @@ import { NextRequest, NextResponse } from 'next/server';
 const aiReviewService = new AIReviewService();
 
 export async function POST(req: NextRequest) {
-  const studentId = 1;
+  const studentId = await sessionId(req)
+  if (!studentId) return Response.json({ error: 'Unauthorized' }, { status: 401 })
   let body: unknown;
 
   try {

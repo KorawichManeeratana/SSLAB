@@ -17,18 +17,16 @@ export function getExerciseById(id: number) {
       exc_schema: true,
       exc_anwser_field: true,
       exc_engine: true,
-      testcases: {
-        orderBy: { sort_order: 'asc' },
-        take: 1,
-        select: {
-          method: true,
-          path: true,
-          body: true,
-          expected_status: true,
-          expected_body: true,
-        },
-      },
+
     },
+  })
+}
+
+// Only the server-side database explorer needs the seed.
+export function getExplorerInput(id: number) {
+  return prisma.exercises.findUnique({
+    where: { id },
+    select: { exc_schema: true, exc_seed: true },
   })
 }
 
@@ -39,6 +37,7 @@ export function getExerciseForGrading(id: number) {
       exc_name: true,
       exc_engine: true,
       exc_schema: true,
+      exc_update: true,
       exc_seed: true,
       exc_solution: true,
       order_matters: true,
@@ -61,7 +60,7 @@ export function getExerciseForGrading(id: number) {
 
 export function getCourseExercises(courseId: number) {
   return prisma.exercises.findMany({
-    where: { lecture: { course_id: courseId } },
+    where: { lecture: { course_id: courseId, published: true } },
     orderBy: { id: 'asc' },                 // เรียงสัปดาห์เป็นตัวเลขใน service
     select: {
       id: true,
@@ -178,3 +177,21 @@ export function countSubmissions(exerciseId: number, userId: number, deadline: D
 
 
 export type ExerciseView = NonNullable<Awaited<ReturnType<typeof getExerciseById>>>
+export async function canAttempt(
+  userId: number, id: number,
+  db: import('@sslab/db').Prisma.TransactionClient = prisma,
+  exc_update?: Date,
+) {
+  if (!Number.isSafeInteger(id) || id <= 0 || id > 2147483647) return false
+  return !!await db.exercises.findFirst({
+    where: {
+      id, exc_update, exc_status: 'available',
+      lecture: { published: true, course: {
+        archived_at: null, course_status: 'available',
+        enrolls: { some: { user_id: userId, enroll_status: 'active',
+          user: { user_status: 'available', role: 'student' } } },
+      } },
+    },
+    select: { id: true },
+  })
+}

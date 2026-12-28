@@ -1,12 +1,12 @@
 
-import { getFileService } from "@/app/lib/file-service";
+import { getFileService } from "@/lib/file-service";
 
-import { handleApiError } from "@/app/lib/errors";
+import { handleApiError } from "@/lib/error";
 
 import {
     requireUser,
     requireSameOrigin
-} from "@/app/lib/auth";
+} from "@/lib/auth";
 
 import { parseId } from "@/app/schemas/file.schema";
 
@@ -47,6 +47,9 @@ export async function GET(
                 user
             );
 
+        if (file.type === "redirect") return new Response(null, {
+            status: 307, headers: { Location: file.url, "Cache-Control": "private, no-store" }
+        });
         const encodedName =
             encodeFileName(file.fileName);
 

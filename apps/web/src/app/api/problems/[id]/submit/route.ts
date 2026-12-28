@@ -1,13 +1,15 @@
+import { canAttempt } from '@/app/repositories/exercise.repository'
+import { sessionId } from '@/lib/current-user'
 import { NextResponse } from 'next/server'
 import { getExerciseForGrading } from '@/app/repositories/exercise.repository'
 import { createSubmission } from '@/app/repositories/submission.repository'
-import { runQuerySubmission, runHttpSubmission, toHttpProblem, toRunOutput, toHttpRunOutput, toScore, toVerdict } from '@/app/services/gradingService'
-import { getCurrentUserId } from '@/lib/current-user'
+import { runQuerySubmission, runHttpSubmission, toHttpProblem, toScore, toVerdict } from '@/app/services/gradingService'
+
 
 export const runtime = 'nodejs'
 
-// TODO: เปลี่ยนเป็น userId จาก session ตอนทำ login — ห้าม merge เข้า main ทั้งแบบนี้
-const userId = await getCurrentUserId()
+
+
 
 export async function POST(
   req: Request,
@@ -25,12 +27,15 @@ export async function POST(
     return NextResponse.json({ error: 'Incorrect Code' }, { status: 400 })
   }
 
+  const userId = await sessionId(req)
+  if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!(await canAttempt(userId, exerciseId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const exercise = await getExerciseForGrading(exerciseId)
   if (!exercise) {
     return NextResponse.json({ error: 'Problems Not Found' }, { status: 404 })
   }
 
-  console.log("Ex:", exercise)
+
 
   const startedAt = Date.now()
 
@@ -50,12 +55,13 @@ export async function POST(
 
   if (verdict === 'SYSTEM_ERROR') {
     return NextResponse.json(
-      { error: 'Submission System ERROR. Please Retry...', result },
+      { error: 'Submission System ERROR. Please Retry...' },
       { status: 503 },
     )
   }
 
   const saved = await createSubmission({
+    version: exercise.exc_update,
     userId: userId,
     exerciseId,
     code,
@@ -65,11 +71,11 @@ export async function POST(
     execTimeMs,
   })
 
+  if (!saved) return NextResponse.json({error:'โจทย์หรือสิทธิ์เปลี่ยนระหว่างตรวจ กรุณาโหลดใหม่'}, {status:409})
   return NextResponse.json({
     submissionId: saved.id,
     attempt: saved.attempt_number,
     verdict,
     score,
-    result,
   })
 }

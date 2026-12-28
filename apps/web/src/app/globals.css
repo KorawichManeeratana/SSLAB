@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+:root {
+  --font-geist-sans: Geist, "IBM Plex Sans Thai", Arial, sans-serif;
+  --font-geist-mono: "Geist Mono", "JetBrains Mono", monospace;
+}
+
 :root,
 [data-theme="dark"] {
   --bg: oklch(0.145 0.012 264);

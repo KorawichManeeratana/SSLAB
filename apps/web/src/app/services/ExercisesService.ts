@@ -8,7 +8,7 @@ import { getCourseHeader } from '../repositories/CourseRepository'
 
 export async function getExerciseHub(courseId: number, userId: number) {
   const [course, exercises, submissions] = await Promise.all([
-    getCourseHeader(courseId),
+    getCourseHeader(courseId, userId),
     getCourseExercises(courseId),
     getCountedSubmissions(userId, courseId),
   ])

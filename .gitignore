@@ -26,3 +26,4 @@ skills-lock.json
 .gitignore
 /generated
 prisma/generated
+SSLAB-Next.patch

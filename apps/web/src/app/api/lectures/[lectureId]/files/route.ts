@@ -1,114 +1,25 @@
+import { requireUser, requireSameOrigin } from '@/lib/auth'
+import { handleApiError, AppError } from '@/lib/error'
+import { getFileService } from '@/lib/file-service'
+import { parseId, MAX_REQUEST_SIZE } from '@/app/schemas/file.schema'
 
-import { getFileService } from
-    "@/app/lib/file-service";
-
-import { handleApiError } from
-    "@/app/lib/errors";
-
-import {
-    requireUser,
-    requireSameOrigin
-} from "@/app/lib/auth";
-
-import { parseId } from
-    "@/app/schemas/file.schema";
-
-import { contentDisposition } from
-    "@/app/lib/storage/storage";
-
-export const runtime = "nodejs";
-
-type Context = {
-    params: Promise<{
-        fileId: string;
-    }>;
-};
-
-export async function GET(
-    request: Request,
-    { params }: Context
-) {
+type Context = { params: Promise<{ lectureId: string }> }
+export async function GET(req: Request, ctx: Context) {
     try {
-        const user = await requireUser(request);
-
-        const { fileId } = await params;
-
-        const id = parseId(fileId);
-
-        const result =
-            await getFileService().downloadFile(
-                id,
-                user
-            );
-
-        if (result.type === "redirect") {
-            return new Response(null, {
-                status: 307,
-                headers: {
-                    Location: result.url,
-
-                    "Cache-Control":
-                        "private, no-store",
-
-                    "Referrer-Policy":
-                        "no-referrer"
-                }
-            });
-        }
-
-        return new Response(result.stream, {
-            status: 200,
-            headers: {
-                "Content-Type":
-                    result.mimeType,
-
-                "Content-Length":
-                    String(result.fileSize),
-
-                "Content-Disposition":
-                    contentDisposition(
-                        result.fileName
-                    ),
-
-                "Cache-Control":
-                    "private, no-store",
-
-                "X-Content-Type-Options":
-                    "nosniff"
-            }
-        });
-
-    } catch (error) {
-        return handleApiError(error);
-    }
+        const user = await requireUser(req)
+        const data = await getFileService().getFilesByLectureId(parseId((await ctx.params).lectureId), user)
+        return Response.json({ data }, { headers: { 'Cache-Control': 'private, no-store' } })
+    } catch (error) { return handleApiError(error) }
 }
-
-export async function DELETE(
-    request: Request,
-    { params }: Context
-) {
+export async function POST(req: Request, ctx: Context) {
     try {
-        requireSameOrigin(request);
-
-        const user = await requireUser(request);
-
-        const { fileId } = await params;
-
-        const id = parseId(fileId);
-
-        await getFileService().deleteFile(
-            id,
-            user
-        );
-
-        return new Response(null, {
-            status: 204,
-            headers: {
-                "Cache-Control": "no-store"
-            }
-        });
-
-    } catch (error) {
-        return handleApiError(error);
-    }
+        requireSameOrigin(req)
+        const user = await requireUser(req)
+        const id = parseId((await ctx.params).lectureId)
+        const size = Number(req.headers.get('content-length'))
+        if (!size || size > MAX_REQUEST_SIZE) throw new AppError('Invalid request size', 413)
+        const file = (await req.formData()).get('file')
+        if (!(file instanceof File)) throw new AppError('Missing file', 400)
+        return Response.json({ data: await getFileService().uploadFile(id, file, user) }, { status: 201 })
+    } catch (error) { return handleApiError(error) }
 }

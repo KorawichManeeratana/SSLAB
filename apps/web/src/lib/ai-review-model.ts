@@ -1,3 +1,4 @@
+import type { LanguageModel } from 'ai'
 import 'server-only';
 
 import { google } from '@ai-sdk/google';
@@ -52,8 +53,9 @@ export function getAIReviewModel() {
             return {
                 provider,
                 modelId,
-                model: openrouter(modelId),
-                providerOptions: {},
+                // The installed SDK packages bundle different revisions of the V4 metadata types.
+                model: openrouter.chatModel(modelId) as LanguageModel,
+                providerOptions: undefined,
                 reasoningSetting: 'provider default',
             };
         }

@@ -103,7 +103,7 @@ export function DraftLessons({
     set: (v?: Draft[]) => void
 }) {
     const { t } = useConsole()
-    const previous = useRef<Draft[]>([])
+    const previous = useRef<Draft[]>(Array.from({ length: 16 }, (_, i) => ({ lecture_week: String(i + 1), lecture_name: 'Week ' + (i + 1), published: false })))
     return (
         <Section
             n={2}
@@ -141,7 +141,7 @@ export function DraftLessons({
                     <button
                         className="btn-cyber-outline gap-2"
                         type="button"
-                        disabled={rows.length >= 52}
+                        disabled={rows.length >= 16}
                         onClick={() => set([...rows, empty(rows)])}
                     >
                         <Plus size={15} />

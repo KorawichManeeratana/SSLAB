@@ -1,13 +1,39 @@
 import type { TeachingRepository } from '../repositories/TeachingRepository'
-import type { NewCourse, EditCourse } from '../schemas/teaching'
-import { actor, access, ensure } from './TeachingAccess'
+import type { NewCourse, EditCourse } from '../schemas/course.schema'
+import { actor, access, ensure } from './CourseAccessService'
 
 export class CourseService {
     constructor(private readonly repository: TeachingRepository) { }
     getCourses(userId: number, page = 1, archived = false) {
         return this.repository.run(async (r) => {
             const user = await actor(r, userId)
-            return r.courses.list(userId, user.role === 'admin', archived, page)
+
+            const rows = await r.courses.list(
+                userId,
+                user.role === 'admin',
+                archived,
+                page
+            )
+
+            return rows.map(({ courseMember, ...course }) => ({
+                ...course,
+
+                permissions: {
+                    canManageStudents:
+                        user.role === 'admin' ||
+                        courseMember[0]?.course_role === 'Teacher',
+
+                    canEditCourse:
+                        !course.archived_at &&
+                        (
+                            user.role === 'admin' ||
+                            (
+                                course.creator_id === userId &&
+                                courseMember[0]?.course_role === 'Teacher'
+                            )
+                        )
+                }
+            }))
         })
     }
     getCourseById(userId: number, courseId: number) {
@@ -22,9 +48,9 @@ export class CourseService {
                 published: false,
             }))
         ensure(
-            new Set(lectures.map((l) => l.lecture_week)).size === lectures.length,
+            lectures.length === 16 && lectures.every(l => Number(l.lecture_week) <= 16) && new Set(lectures.map((l) => l.lecture_week)).size === 16,
             409,
-            'สัปดาห์ซ้ำ',
+            'ต้องมีสัปดาห์ที่ 1 ถึง 16 ครบและไม่ซ้ำ',
         )
         return this.repository.run(async (r) => {
             const user = await actor(r, userId)

@@ -54,7 +54,7 @@ export interface CourseRow {
 /** คืน null ถ้าไม่พบคอร์ส (ให้ page เรียก notFound()) */
 export async function getExerciseHub(courseId: number, userId: number): Promise<ExerciseHubData | null> {
   const [course, exercises, submissions] = await Promise.all([
-    getCourseHeader(courseId),
+    getCourseHeader(courseId, userId),
     getCourseExercises(courseId),
     getCountedSubmissions(userId, courseId),
   ])

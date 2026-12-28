@@ -1,0 +1,13 @@
+BEGIN;
+ALTER TABLE "Courses" ADD COLUMN "academic_year" INTEGER, ADD COLUMN "semester" TEXT, ADD COLUMN "archived_at" TIMESTAMP(3);
+ALTER TABLE "Lectures" ADD COLUMN "published" BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE "Lectures" ALTER COLUMN "published" SET DEFAULT FALSE;
+CREATE TABLE "AuditLog" (
+  "id" SERIAL PRIMARY KEY,
+  "actor_id" INTEGER NOT NULL REFERENCES "Users"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "course_id" INTEGER NOT NULL REFERENCES "Courses"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "action" TEXT NOT NULL, "resource" TEXT NOT NULL, "target_id" INTEGER NOT NULL,
+  "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX "AuditLog_course_id_created_at_idx" ON "AuditLog"("course_id","created_at");
+COMMIT;

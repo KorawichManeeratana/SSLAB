@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import type { WeekGroup } from './types'
+import type { WeekGroup } from '@/type/exercise'
 import { cx, routes } from './labels'
 import { ArrowRightIcon } from './icons'
 import { ExerciseCard } from './ExerciseCard'

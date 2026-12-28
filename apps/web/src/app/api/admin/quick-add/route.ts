@@ -1,9 +1,14 @@
+import { requireAdmin } from '@/lib/auth'
+import { handleApiError } from '@/lib/error'
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@sslab/db';
 
 const prisma = new PrismaClient();
 
 export async function POST(request: Request) {
+  try {
+    await requireAdmin(request)
+  } catch (error) { return handleApiError(error) }
   try {
     const { entity } = await request.json();
 
@@ -137,6 +142,7 @@ export async function POST(request: Request) {
 
         createdRecord = await prisma.files.create({
           data: {
+            file_key: crypto.randomUUID(), storage_key: crypto.randomUUID(), mime_type: "application/pdf",
             file_name: `document_slide_v${nextNum}.pdf`,
             file_size: 1024 * 5 * nextNum,
             status: 'available',

@@ -1,7 +1,7 @@
 
 import "server-only";
 
-import { prisma } from "../lib/prisma";
+import { prisma } from "@/lib/prisma";
 
 export type CreateFile = {
     file_name: string;
@@ -25,6 +25,7 @@ export class FileRepository {
     async createFile(input: CreateFile) {
         return prisma.files.create({
             data: {
+                file_key: crypto.randomUUID(),
                 file_name: input.file_name,
                 file_size: input.file_size,
                 mime_type: input.mime_type,
@@ -82,19 +83,20 @@ export class FileRepository {
             },
             select: {
                 id: true,
-                course_id: true
+                published: true, course_id: true
             }
         });
     }
 
-    async findCourse(courseId: number) {
+    async findCourse(courseId: number, user_id: number) {
         return prisma.courses.findUnique({
             where: {
                 id: courseId
             },
             select: {
                 id: true,
-                creator_id: true
+                archived_at: true, course_status: true,
+                courseMember: { where: { user_id, status: "accepted" }, select: { course_role: true } }
             }
         });
     }

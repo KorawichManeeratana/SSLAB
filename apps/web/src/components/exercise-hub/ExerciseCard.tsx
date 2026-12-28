@@ -129,7 +129,7 @@ function MetaRow({ exercise }: { exercise: ExerciseCardData }) {
       {exercise.deadline ? (
         <DeadlineLabel deadline={exercise.deadline} closed={isClosed(exercise.state)} />
       ) : (
-        <span>Unavailable</span>
+        <span>No deadline</span>
       )}
     </div>
   )

@@ -72,6 +72,7 @@ function Card({ c }: { c: Course }) {
                     </div>
                 ))}
             </div>
+            <div className="flex gap-4 accent text-sm font-semibold">{c.permissions?.canManageStudents&&<Link href={`/console/${c.id}/students`}>{t("ผู้เรียน","Roster")}</Link>}<Link href={`/console/${c.id}/exercises`}>{t("จัดการโจทย์","Exercises")}</Link></div>
             <Link
                 className="btn-cyber-outline gap-2 self-end"
                 href={'/console/' + c.id + '/edit'}

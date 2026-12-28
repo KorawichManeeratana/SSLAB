@@ -32,7 +32,7 @@ export const courseInput = z
 
         lectures: z
             .array(lectureInput)
-            .max(52)
+            .length(16)
             .optional()
     })
     .refine(

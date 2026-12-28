@@ -1,5 +1,7 @@
+import { prisma } from '@sslab/db'
 import type { Prisma } from '@sslab/db'
-import type { NewCourse, EditCourse, LectureInput } from '../schemas/teaching'
+import type { NewCourse, EditCourse } from '../schemas/course.schema'
+import type { LectureInput } from '../schemas/lecture.schema'
 
 const overview = {
     id: true,
@@ -34,7 +36,13 @@ export class CourseRepository {
                     }
                     : {}),
             },
-            select: overview,
+            select: {
+                ...overview,
+                courseMember: {
+                    where: { user_id: userId, status: 'accepted' },
+                    select: { course_role: true },
+                },
+            },
             orderBy: { id: 'desc' },
             take: 50,
             skip: (page - 1) * 50,
@@ -122,4 +130,13 @@ export class CourseRepository {
             select: overview,
         })
     }
+}
+
+export function getCourseHeader(id: number, user_id: number) {
+    return prisma.courses.findFirst({
+        where: { id, archived_at: null, course_status: 'available',
+            enrolls: { some: { user_id, enroll_status: 'active', user: { user_status: 'available', role: 'student' } } } },
+        select: { id: true, slug: true, course_name: true,
+            user: { select: { first_name: true, last_name: true } } },
+    })
 }

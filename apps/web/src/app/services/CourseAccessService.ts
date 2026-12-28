@@ -38,7 +38,19 @@ export async function access(
         ensure(mode === 'read', 409, 'คอร์สที่เก็บเข้าประวัติแล้วอ่านได้อย่างเดียว')
     }
     if (mode === 'course') ensure(manager, 403, 'เฉพาะเจ้าของคอร์สหรือ Admin')
-    return course
+    return {
+        ...course,
+        permissions: {
+            canManageStudents:
+                user.role === 'admin' ||
+                role === 'Teacher',
+
+            canEditCourse: manager && !course.archived_at,
+            canArchiveCourse: manager && !course.archived_at && course.course_status === 'unavailable',
+            canDeleteCourse: manager && !course.archived_at && course.course_status === 'unavailable',
+            canManageLecture: !course.archived_at
+        }
+    }
 }
 export async function lessonAccess(
     r: Repositories,

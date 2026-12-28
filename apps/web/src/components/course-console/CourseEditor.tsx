@@ -88,9 +88,9 @@ function Editor({
                 throw Error(t('กรุณาระบุทั้งปีและภาคเรียน', 'Provide both year and semester'))
             if (
                 rows &&
-                new Set(rows.map((l) => Number(l.lecture_week))).size !== rows.length
+                (rows.length !== 16 || rows.some(l => Number(l.lecture_week) > 16) || new Set(rows.map((l) => Number(l.lecture_week))).size !== 16)
             )
-                throw Error(t('สัปดาห์ซ้ำ', 'Duplicate week'))
+                throw Error(t('กรุณาระบุสัปดาห์ที่ 1 ถึง 16 ให้ครบ', 'Enter each week from 1 to 16 once'))
             const data = { course_name: name.trim(), course_status: status }
             await api<Course>(
                 course

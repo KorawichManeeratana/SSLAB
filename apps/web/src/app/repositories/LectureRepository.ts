@@ -1,5 +1,5 @@
 import type { Prisma } from '@sslab/db'
-import type { LectureInput } from '../schemas/teaching'
+import type { LectureInput } from '../schemas/lecture.schema'
 const fields = {
     id: true,
     course_id: true,

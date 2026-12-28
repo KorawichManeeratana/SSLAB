@@ -5,10 +5,10 @@ import { randomUUID } from "node:crypto";
 
 import { FileRepository } from "../repositories/FileRepository";
 
-import type { Storage } from "../lib/storage/storage";
-import type { AuthUser } from "../lib/auth";
+import type { Storage } from "@/lib/storage/storage";
+import type { AuthUser } from "@/lib/auth";
 
-import { AppError } from "../lib/errors";
+import { AppError } from "@/lib/error";
 import { validateFile } from "../schemas/file.schema";
 
 export type FileDownloadResult =
@@ -49,7 +49,7 @@ export class FileService {
 
         const course =
             await this.fileRepository.findCourse(
-                lecture.course_id
+                lecture.course_id, user.id
             );
 
         if (!course) {
@@ -59,24 +59,10 @@ export class FileService {
             );
         }
 
-        // Admin
-        if (user.role === "admin") {
-            return;
-        }
-
-        // อาจารย์เจ้าของคอร์ส
-        if (
-            user.role === "teacher" &&
-            course.creator_id === user.id
-        ) {
-            return;
-        }
-
-        // TODO:
-        // เพิ่มการตรวจ Course Membership ของ TA
-        // เมื่อยืนยัน Prisma Model และ Role จริงแล้ว
-
-        if (writeAccess) {
+        if (writeAccess && course.archived_at) throw new AppError("Archived course", 409);
+        if (user.role === "admin" || course.courseMember.length) return;
+        if (writeAccess || user.role !== "student" || !lecture.published ||
+            course.archived_at || course.course_status !== "available") {
             throw new AppError(
                 "You cannot manage files in this course",
                 403

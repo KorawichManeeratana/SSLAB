@@ -1,38 +1,41 @@
 import 'server-only'
+import { serializable } from './TeachingRepository'
+import { canAttempt } from './exercise.repository'
 import { prisma } from '@sslab/db'
 import type { Verdict } from '@/type/grading'
 
 export async function createSubmission(input: {
   userId: number
   exerciseId: number
+  version: Date
   code: string
   verdict: Verdict
   score: number
   result: object
   execTimeMs: number
 }) {
-  
-  // นับครั้งที่เคยส่งแล้ว +1 (ถ้ากดส่งพร้อมกัน 2 ครั้งอาจได้เลขซ้ำ แต่รับได้สำหรับตอนนี้)
-  const previous = await prisma.user_exercise.count({
-    where: { user_id: input.userId, exercise_id: input.exerciseId },
-  })
-
-  
-
-  return prisma.user_exercise.create({
-    data: {
-      user_id: input.userId,
-      exercise_id: input.exerciseId,
-      code: input.code,
-      verdict: input.verdict,
-      status: input.verdict === 'ACCEPTED' ? 'complete' : 'ongoing',
-      score: input.score,
-      result: input.result,
-      exec_time: input.execTimeMs,
-      graded_at: new Date(),
-      attempt_number: previous + 1,
-    },
-    select: { id: true, attempt_number: true },
+  return serializable(prisma, async (tx) => {
+    if (!(await canAttempt(input.userId, input.exerciseId, tx, input.version)))
+      return null
+    const previous = await tx.user_exercise.aggregate({
+      where: { user_id: input.userId, exercise_id: input.exerciseId },
+      _max: { attempt_number: true },
+    })
+    return tx.user_exercise.create({
+      data: {
+        user_id: input.userId,
+        exercise_id: input.exerciseId,
+        code: input.code,
+        verdict: input.verdict,
+        status: input.verdict === 'ACCEPTED' ? 'complete' : 'ongoing',
+        score: input.score,
+        result: input.result,
+        exec_time: input.execTimeMs,
+        graded_at: new Date(),
+        attempt_number: (previous._max.attempt_number ?? 0) + 1,
+      },
+      select: { id: true, attempt_number: true },
+    })
   })
 }
 

@@ -1,3 +1,5 @@
+import { canAttempt } from '@/app/repositories/exercise.repository'
+import { sessionId } from '@/lib/current-user'
 import { NextResponse } from 'next/server'
 import { getExerciseForGrading } from '../../../../repositories/exercise.repository'
 import { runQuerySubmission, runHttpSubmission, toHttpProblem, toRunOutput, toHttpRunOutput } from '@/app/services/gradingService'
@@ -26,14 +28,18 @@ export async function POST(
     }
 
 
-    const exercise = await getExerciseForGrading(exerciseId)
+    const userId = await sessionId(req)
+  if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!(await canAttempt(userId, exerciseId))) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  const exercise = await getExerciseForGrading(exerciseId)
     if (!exercise) {
         return NextResponse.json({ error: 'ไม่พบโจทย์' }, { status: 404 })
     }
 
     if (exercise.exc_engine === 'HTTP') {
         const result = await runHttpSubmission(code, toHttpProblem(exercise))
-        return NextResponse.json(toHttpRunOutput(result, Date.now() - startedAt))
+        const output = toHttpRunOutput(result, Date.now() - startedAt)
+        return NextResponse.json({ ...output, cases: [], logs: [] })
     }
 
     const result = await runQuerySubmission(code, {

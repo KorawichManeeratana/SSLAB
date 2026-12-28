@@ -90,6 +90,7 @@ model Faculty {
 }
 
 model Users {
+  audits AuditLog[]
   id            Int      @id @default(autoincrement())
   first_name    String
   last_name     String
@@ -112,6 +113,10 @@ model Users {
 }
 
 model Courses {
+  academic_year Int?
+  semester String?
+  archived_at DateTime?
+  audits AuditLog[]
   id            Int      @id @default(autoincrement())
   course_name   String
   course_status Status   @default(available)
@@ -243,6 +248,7 @@ model user_exercise {
 }
 
 model Lectures {
+  published Boolean @default(false)
   id           Int      @id @default(autoincrement())
   lecture_name String
   lecture_week String
@@ -268,4 +274,16 @@ model Files {
 
   lecture_id Int
   lecture    Lectures @relation(fields: [lecture_id], references: [id])
+}
+model AuditLog {
+  id Int @id @default(autoincrement())
+  actor_id Int
+  course_id Int
+  action String
+  resource String
+  target_id Int
+  created_at DateTime @default(now())
+  actor Users @relation(fields: [actor_id], references: [id])
+  course Courses @relation(fields: [course_id], references: [id])
+  @@index([course_id, created_at])
 }

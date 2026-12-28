@@ -6,7 +6,7 @@ import {
 } from '@/app/services/CourseAccessService'
 
 import {
-    currentUser
+    sessionId
 } from '@/lib/current-user'
 
 const headers = { 'Cache-Control': 'private, no-store' }
@@ -23,7 +23,9 @@ export async function api(
             ensure(origin, 503, 'ยังไม่ได้ตั้งค่า APP_ORIGIN')
             ensure(req.headers.get('origin') === origin, 403, 'Origin ไม่ถูกต้อง')
         }
-        return await handler(await currentUser(req))
+        const id = await sessionId(req)
+        ensure(id && Number.isSafeInteger(id) && id > 0, 401, 'กรุณาเข้าสู่ระบบ')
+        return await handler(id)
     } catch (error) {
         const fail = (status: number, message: string) =>
             Response.json({ error: message }, { status, headers })

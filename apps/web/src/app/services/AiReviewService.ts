@@ -1,6 +1,6 @@
 import { generateText } from 'ai';
 import { getAIReviewModel } from '@/lib/ai-review-model';
-import { getExerciseForAI } from '../repositories/exercise.repository';
+import { canAttempt, getExerciseForAI } from '../repositories/exercise.repository';
 import { AI_REVIEW_INSTRUCTIONS } from '../prompts/ai-review-prompt';
 type ReviewCodeInput = {
     studentId: number;
@@ -15,6 +15,7 @@ export class AIReviewService {
 
         const requestStartedAt = performance.now();
 
+        if (!(await canAttempt(input.studentId, input.exerciseId))) throw new Error('Exercise not found')
         const exercise = await getExerciseForAI(input.exerciseId);
 
         const databaseMs = Math.round(performance.now() - requestStartedAt);

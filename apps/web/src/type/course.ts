@@ -2,9 +2,10 @@ export type CourseStatus = 'available' | 'unavailable'
 
 export type CoursePermissions = {
     canEditCourse: boolean
-    canDeleteCourse: boolean
-    canArchiveCourse: boolean
-    canManageLecture: boolean
+    canManageStudents?: boolean
+    canDeleteCourse?: boolean
+    canArchiveCourse?: boolean
+    canManageLecture?: boolean
 }
 
 export type Course = {

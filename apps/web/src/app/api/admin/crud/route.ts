@@ -1,19 +1,25 @@
+import { requireAdmin } from '@/lib/auth'
+import { handleApiError } from '@/lib/error'
 import { NextResponse } from 'next/server';
 import { prisma } from '@sslab/db';
 
 
 // 1. GET: ดึงข้อมูล
 export async function GET(request: Request) {
+  try {
+    await requireAdmin(request)
+  } catch (error) { return handleApiError(error) }
   const { searchParams } = new URL(request.url);
   const entity = searchParams.get('entity');
 
-  if (!entity || !(prisma as any)[entity]) {
+  if (!entity || !['Faculty', 'Users', 'Courses', 'Enrolls', 'Lectures', 'Files', 'Exercises', 'Testcase', 'user_exercise'].includes(entity)) {
     return NextResponse.json({ error: 'Invalid Entity' }, { status: 400 });
   }
 
   try {
     const data = await (prisma as any)[entity].findMany({
       take: 100,
+      ...(entity === 'Users' ? { omit: { password: true } } : {}),
       orderBy: { id: 'desc' },
     });
     return NextResponse.json({ success: true, data });
@@ -24,6 +30,9 @@ export async function GET(request: Request) {
 
 // 2. POST: สร้างข้อมูลใหม่
 export async function POST(request: Request) {
+  try {
+    await requireAdmin(request)
+  } catch (error) { return handleApiError(error) }
   try {
     const { entity, data } = await request.json();
 
@@ -40,6 +49,9 @@ export async function POST(request: Request) {
 
 // 3. PUT: แก้ไขข้อมูลเดิม
 export async function PUT(request: Request) {
+  try {
+    await requireAdmin(request)
+  } catch (error) { return handleApiError(error) }
   try {
     const { entity, id, data } = await request.json();
 
@@ -63,6 +75,9 @@ export async function PUT(request: Request) {
 
 // 4. DELETE: ลบข้อมูล
 export async function DELETE(request: Request) {
+  try {
+    await requireAdmin(request)
+  } catch (error) { return handleApiError(error) }
   try {
     const { searchParams } = new URL(request.url);
     const entity = searchParams.get('entity');

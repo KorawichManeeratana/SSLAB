@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Header } from '@/components/header'
-import { getCurrentUserId } from '@/lib/current-user'
+import { sessionId } from '@/lib/current-user'
 import { getSubmissionForView } from '../../../repositories/submission.repository'
 import AIReviewButton from '@/components/AiReview';
 
@@ -17,12 +17,13 @@ export default async function SubmissionPage({ params }: { params: Promise<{ id:
   const submissionId = Number(id)
   if (!Number.isInteger(submissionId)) notFound()
 
-  const userId = await getCurrentUserId()
+  const userId = await sessionId()
+  if (!userId) notFound()
   const sub = await getSubmissionForView(submissionId, userId)
   if (!sub) notFound()
 
   const result = (sub.result ?? {}) as any
-  const cases: any[] = result.cases ?? []
+  const cases: any[] = (result.cases ?? []).map((c: { pass?: boolean }, i: number) => ({ name: 'Case ' + (i + 1), pass: c.pass === true }))
   const passed = result.passed ?? 0
   const total = passed + (result.failed ?? 0)
   const head = HEADLINE[sub.verdict] ?? HEADLINE.WRONG_ANSWER
@@ -69,7 +70,7 @@ export default async function SubmissionPage({ params }: { params: Promise<{ id:
             </div>
             <ul>
               {cases.length === 0 && (
-                <li className="px-6 py-4 text-muted text-sm">{result.systemError ?? 'ไม่มีข้อมูล test case'}</li>
+                <li className="px-6 py-4 text-muted text-sm">{'ไม่มีข้อมูล test case'}</li>
               )}
               {cases.map((c, i) => (
                 <li key={i} className={`flex items-center justify-between px-6 py-4 border-b border-ink/5 ${c.pass ? '' : 'bg-accent-magenta/5'}`}>

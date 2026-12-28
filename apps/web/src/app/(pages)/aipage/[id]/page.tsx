@@ -1,24 +1,20 @@
-'use client';
-import { getExerciseById } from "@/app/repositories/exercise.repository";
-import AIReviewButton from "@/components/AiReview";
-import { notFound } from "next/navigation";
-import { useState } from "react";
+import { canAttempt } from '@/app/repositories/exercise.repository'
+import { sessionId } from '@/lib/current-user'
 
+import { getExerciseById } from "@/app/repositories/exercise.repository";
+
+import ReviewInput from './ReviewInput'
+import { notFound } from "next/navigation";
 
 export default async function AiTestPage({params}:{params: Promise<{ id: string }>}) {
-  const [code, setCode] = useState("")
+
   const { id } = await params
   const exerciseId = Number(id)
   if (!Number.isInteger(exerciseId)) notFound()
+  const userId = await sessionId()
+  if (!userId || !(await canAttempt(userId, exerciseId))) notFound()
   const exercise = await getExerciseById(exerciseId)
   if (!exercise) notFound()
 
-  
-
-  return (
-    <div>
-      <input type="text" value={code} onChange={(e)=>setCode(e.target.value)}/>
-      <AIReviewButton code="" exerciseId={0}/>
-    </div>
-  );
+  return <ReviewInput exerciseId={exerciseId} />
 }

@@ -3,7 +3,7 @@ import "server-only";
 
 import { z } from "zod";
 import { fileTypeFromBuffer } from "file-type";
-import { AppError } from "../lib/errors";
+import { AppError } from "@/lib/error";
 
 export const MAX_FILE_SIZE =
     20 * 1024 * 1024;

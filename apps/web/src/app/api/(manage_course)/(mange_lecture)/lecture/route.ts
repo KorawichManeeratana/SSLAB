@@ -1,24 +1,6 @@
-import { LectureRepository } from "@/app/repositories/LectureRepository"
-import { LectureService } from "@/app/services/LectureService"
-import { NextResponse } from "next/server"
+import { GET as list } from '@/app/api/courses/[courseid]/lectures/route'
 
-const lectureRepository = new LectureRepository()
-const lectureService = new LectureService(lectureRepository)
-
-export async function GET() {
-    try {
-        const lecture = await lectureService.getLecture()
-        return NextResponse.json(lecture)
-    } catch (err) {
-        return NextResponse.json({ error: err, status: 400 })
-    }
-
+export function GET(req: Request) {
+    const courseid = new URL(req.url).searchParams.get('courseId') ?? ''
+    return list(req, { params: Promise.resolve({ courseid }) })
 }
-
-// export async function PUT() {
-//     try {
-        
-//     } catch (err) {
-
-//     }   
-// }
